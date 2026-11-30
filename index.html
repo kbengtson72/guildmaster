@@ -1486,14 +1486,14 @@ Object.keys(GEAR_AB).forEach(k=>{
 const GEAR_AB_KEYS = Object.keys(GEAR_AB);
 const AB_TIERS = {uncommon:0, rare:1, epic:2};
 /* ---------------- armor names ---------------- */
-const ARMOR_MATS = [["cloth","light"],["padded","light"],["leather","medium"],["chain","medium"],["scale","medium"],["plate","heavy"],["fullplate","heavy"]];
+const ARMOR_MATS = [["cloth","light"],["padded","light"],["leather","medium"],["chain","medium"],["scale","medium"],["plate","heavy"]];
 const ARMOR_NAMES = {
-  head:{cloth:"Cloth Hood", padded:"Padded Cap", leather:"Leather Cap", chain:"Chain Coif", scale:"Scale Helm", plate:"Plate Helm", fullplate:"Full Plate Helm"},
+  head:{cloth:"Cloth Hood", padded:"Padded Cap", leather:"Leather Cap", chain:"Chain Coif", scale:"Scale Helm", plate:"Plate Helm"},
   cloak:{cloth:"Cloth Cloak", padded:"Padded Cloak", leather:"Leather Cloak"},
-  chest:{cloth:"Cloth Tunic", padded:"Padded Jack", leather:"Leather Jerkin", chain:"Chain Hauberk", scale:"Scale Cuirass", plate:"Plate Cuirass", fullplate:"Full Plate Cuirass"},
-  hands:{cloth:"Cloth Gloves", padded:"Padded Gloves", leather:"Leather Gloves", chain:"Chain Mitts", scale:"Scale Gauntlets", plate:"Plate Gauntlets", fullplate:"Full Plate Gauntlets"},
-  legs:{cloth:"Cloth Trousers", padded:"Padded Breeches", leather:"Leather Leggings", chain:"Chain Chausses", scale:"Scale Greaves", plate:"Plate Greaves", fullplate:"Full Plate Greaves"},
-  feet:{cloth:"Cloth Shoes", padded:"Padded Slippers", leather:"Leather Boots", chain:"Chain Boots", scale:"Scale Sabatons", plate:"Plate Boots", fullplate:"Full Plate Sabatons"}
+  chest:{cloth:"Cloth Tunic", padded:"Padded Jack", leather:"Leather Jerkin", chain:"Chain Hauberk", scale:"Scale Cuirass", plate:"Plate Cuirass"},
+  hands:{cloth:"Cloth Gloves", padded:"Padded Gloves", leather:"Leather Gloves", chain:"Chain Mitts", scale:"Scale Gauntlets", plate:"Plate Gauntlets"},
+  legs:{cloth:"Cloth Trousers", padded:"Padded Breeches", leather:"Leather Leggings", chain:"Chain Chausses", scale:"Scale Greaves", plate:"Plate Greaves"},
+  feet:{cloth:"Cloth Shoes", padded:"Padded Slippers", leather:"Leather Boots", chain:"Chain Boots", scale:"Scale Sabatons", plate:"Plate Boots"}
 };
 /* whole numbers only: a full set of one weight and colour keeps the same total it had with half points,
    and the leftover points go to the slots that were closest to the next point (chest and legs first on ties) */
@@ -1503,6 +1503,11 @@ const CLOAK_MATS = ["cloth","padded","leather"];
 function cloakFixId(id){
   const m = typeof id==="string" && /^a_cloak_(chain|scale|plate|fullplate)_([a-z]+)$/.exec(id);
   return m ? "a_cloak_leather_"+m[2] : id;
+}
+/* old Full Plate pieces became the Plate of the same slot and colour */
+function fullplateFixId(id){
+  const m = typeof id==="string" && /^a_([a-z]+)_fullplate_([a-z]+)$/.exec(id);
+  return m ? "a_"+m[1]+"_plate_"+m[2] : id;
 }
 const _armorDefCache = {};
 function armorDefFor(slot, wt, r){
@@ -1558,9 +1563,9 @@ const UNIQUE_W = {
   ashdirk:["dagger","Occultist"], stormlash:["knives","Stormer"], wayking:["sword","power"]
 };
 const UNIQUE_A = {
-  fogcloak:{mat:"cloth"}, maskhide:{mat:"leather"}, orashroud:{mat:"cloth"}, crownplate:{mat:"fullplate"},
+  fogcloak:{mat:"cloth"}, maskhide:{mat:"leather"}, orashroud:{mat:"cloth"}, crownplate:{mat:"plate"},
   ditchhide:{mat:"padded"}, coachcape:{mat:"padded"}, peatjack:{mat:"leather"}, fordmail:{mat:"plate"}, milecoat:{mat:"scale"},
-  lanthorn:{mat:"chain"}, brigveil:{mat:"cloth"}, stormcape:{mat:"fullplate"}, ashharness:{mat:"plate"}, waycloak:{mat:"leather"}
+  lanthorn:{mat:"chain"}, brigveil:{mat:"cloth"}, stormcape:{mat:"plate"}, ashharness:{mat:"plate"}, waycloak:{mat:"leather"}
 };
 // old plain weapons -> new type
 const LEGACY_W_TYPE = {
@@ -1650,7 +1655,7 @@ function legacyArmorTarget(id){
     let mat;
     if(old.wt==="light") mat = /padded|quilted/i.test(n) ? "padded" : "cloth";
     else if(old.wt==="medium") mat = /scale|lamellar|brig|studded|vambrace|warden/i.test(n) ? "scale" : /mail|coif|steel/i.test(n) ? "chain" : "leather";
-    else mat = /great|tower|deep|iron arms/i.test(n) ? "fullplate" : "plate";
+    else mat = "plate";
     return "a_"+slot+"_"+mat+"_"+gearIdColor(old.r);
   }
   const m = /^gen_(head|chest|arms|legs|feet|hands)_(light|medium|heavy)_(junk|common|uncommon|rare|epic)$/.exec(id);
@@ -1665,7 +1670,10 @@ function legacyGearId(id, kind){
   if(key in _legacyMemo) return _legacyMemo[key];
   let out = null;
   if(kind!=="armor") out = legacyWeaponTarget(id);
-  if(!out && kind!=="weapon") out = cloakFixId(id)!==id ? cloakFixId(id) : cloakFixId(legacyArmorTarget(id));
+  if(!out && kind!=="weapon"){
+    const fixed = cloakFixId(fullplateFixId(id));
+    out = fixed!==id ? fixed : cloakFixId(fullplateFixId(legacyArmorTarget(id)));
+  }
   _legacyMemo[key] = out;
   return out;
 }
@@ -12565,7 +12573,7 @@ function helpPage(id){
     <p class="tiny">Green, Blue and Purple shields carry an ability too.</p>
     <h4>Weapon abilities</h4>${abRows}
     <h4>Armor</h4>
-    <p class="tiny">Six slots: Head, Cloak, Chest, Hands, Legs, Feet. Armor has no abilities, only defense. Defense is the slot's base (Cloak ${SLOT_BASE.cloak}, Chest ${SLOT_BASE.chest}, Legs ${SLOT_BASE.legs}, Hands ${SLOT_BASE.hands}, Feet ${SLOT_BASE.feet}, Head ${SLOT_BASE.head}) plus the weight (Light +${WEIGHT_ADD.light}, Medium +${WEIGHT_ADD.medium}, Heavy +${WEIGHT_ADD.heavy}) plus ${ARMOR_STEP} for each colour above Gray, then scaled to the guild's level curve. All defense is whole numbers: a full set adds up to the same total as before, spread across the slots. Light is Cloth or Padded. Medium is Leather, Chain or Scale. Heavy is Plate or Full Plate. Cloth and Padded are the same, and so are Plate and Full Plate. Only the name differs. Mages wear Light only. Rogues cannot wear Heavy. Cloaks are the exception: they only come in Cloth, Padded or Leather, and anyone can wear any cloak, Mages included.</p>
+    <p class="tiny">Six slots: Head, Cloak, Chest, Hands, Legs, Feet. Armor has no abilities, only defense. Defense is the slot's base (Cloak ${SLOT_BASE.cloak}, Chest ${SLOT_BASE.chest}, Legs ${SLOT_BASE.legs}, Hands ${SLOT_BASE.hands}, Feet ${SLOT_BASE.feet}, Head ${SLOT_BASE.head}) plus the weight (Light +${WEIGHT_ADD.light}, Medium +${WEIGHT_ADD.medium}, Heavy +${WEIGHT_ADD.heavy}) plus ${ARMOR_STEP} for each colour above Gray, then scaled to the guild's level curve. All defense is whole numbers: a full set adds up to the same total as before, spread across the slots. Light is Cloth or Padded. Medium is Leather, Chain or Scale. Heavy is Plate. Cloth and Padded are the same; only the name differs. Mages wear Light only. Rogues cannot wear Heavy. Cloaks are the exception: they only come in Cloth, Padded or Leather, and anyone can wear any cloak, Mages included.</p>
     <p class="tiny">Defense per piece, in the order Head · Cloak · Chest · Hands · Legs · Feet:</p>
     ${wtRows}
     <h4>Unique gear</h4>
@@ -12659,6 +12667,7 @@ function helpPage(id){
 }
 
 const PATCH_LOG = [
+  {d:"2026-11-30", t:"Full Plate armor is gone. Plate is now the heaviest armor. Any Full Plate you owned became the Plate of the same colour and slot."},
   {d:"2026-11-20", t:"👤 Guilds: the living / cap count under This guild's roster is gone."},
   {d:"2026-11-20", t:"👤 Guilds: the intro paragraph at the top is gone."},
   {d:"2026-11-20", t:"Backup moved to ⚙ Settings: two buttons, Back up to Notes and Restore. Restore reads your clipboard if it can, otherwise shows a paste box, and always asks before it replaces the guild. The 👤 Guilds sheet keeps Save game, Load game, New guild, Rename and Restart. Old guild codes still restore."},
