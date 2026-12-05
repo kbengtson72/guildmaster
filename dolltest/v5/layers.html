@@ -131,10 +131,13 @@
     // Armor types. Leather is the original tester art (leather/<tier>/layers/, plain tier
     // values in the link, e.g. chest=green). Other types are cut from Art's approved on-base
     // mains into <armor>/<tier>/layers/ (link values like chest=plate:green).
-    const ARMORS = ["leather", "plate"];
+    const ARMORS = ["cloth", "padded", "leather", "chain", "plate"];
     const ARMOR_LABEL = { leather: "Leather", plate: "Plate", cloth: "Cloth", padded: "Padded", chain: "Chain" };
     const ARMOR_SLOTS = {
       leather: SLOTS,
+      cloth: ["cloak", "helmet", "chest", "gloves", "pants", "boots"],
+      padded: ["cloak", "helmet", "chest", "gloves", "pants", "boots"],
+      chain: ["helmet", "chest", "gloves", "pants", "boots"],   // chain has no cloak
       plate: ["helmet", "chest", "gloves", "pants", "boots"],   // plate has no cloak
     };
     const armorOf = (val) => !val ? "" : (val.indexOf(":") >= 0 ? val.split(":")[0] : "leather");
@@ -156,7 +159,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261205-plate";
+    const LAYER_V = "20261205-alltypes";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     // Tiers with hidden pants/boots underlaps (drawn only when both are on) so mixing
     // with another tier's boots or pants does not leave a strip of bare leg.
