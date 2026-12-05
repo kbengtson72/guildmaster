@@ -88,7 +88,9 @@
         <img id="layer-bootsunder" alt="">
         <img id="layer-pants" alt="">
         <img id="layer-pantsunder" alt="">
+        <img id="layer-bootsfill" alt="">
         <img id="layer-boots" alt="">
+        <img id="layer-waistfill" alt="">
         <img id="layer-chest" alt="">
         <img id="layer-gloves" alt="">
         <img id="layer-hair" alt="">
@@ -162,7 +164,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261205-hood";
+    const LAYER_V = "20261205-seams";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     // Tiers with hidden pants/boots underlaps (drawn only when both are on) so mixing
     // with another tier's boots or pants does not leave a strip of bare leg.
@@ -241,11 +243,72 @@
       else { el.style.display = "block"; el.src = src; }
     }
 
+    // Cross-type seams. Rows are in the 864x1152 art.
+    // BOOTS_TOP: row where a boots piece starts (non-leather: the cut line; leather: where
+    // its art starts). HEM: row where a non-leather chest ends / its pants start.
+    const TIER_IX = (val) => TIERS.indexOf(tierOf(val));
+    const BOOTS_TOP = {
+      cloth:   { male: [1008, 1022, 1000, 1000, 1005], female: [1008, 1008, 1008, 1008, 1008] },
+      padded:  { male: [1022, 1008, 935, 935, 935], female: [1022, 1008, 940, 940, 940] },
+      chain:   { male: [915, 910, 880, 893, 880], female: [928, 920, 880, 893, 880] },
+      plate:   { male: [850, 850, 850, 850, 850], female: [850, 850, 850, 850, 850] },
+      leather: { male: [885, 893, 885, 888, 887], female: [928, 875, 875, 876, 876] },
+    };
+    const PANTS_END = { leather: { male: [859, 901, 867, 884, 884], female: [927, 865, 850, 871, 874] } };
+    const HEM = {
+      cloth:  { male: [495, 495, 495, 495, 495], female: [455, 520, 520, 505, 520] },
+      padded: { male: [485, 485, 485, 485, 485], female: [470, 520, 530, 530, 530] },
+      chain:  { male: [505, 505, 505, 505, 505], female: [495, 495, 495, 495, 495] },
+      plate:  { male: [490, 490, 490, 490, 490], female: [450, 450, 450, 450, 450] },
+    };
+    const WAIST_HALF = { male: 125, female: 110 };   // torso half-width the waist filler may cover
+    const MAX_WAIST_GAP = 30, MAX_SHIN_GAP = 200;
+    const insetRows = (y0, y1, side) => "inset(" + (y0 / 1152 * 100).toFixed(3) + "% " + (side || 0).toFixed(3) + "% " + ((1152 - y1) / 1152 * 100).toFixed(3) + "% " + (side || 0).toFixed(3) + "%)";
+    // returns { clipY (pants cut-off row or 0), fill: { src, y0, y1 } | null } for pants of one
+    // type under boots of another: overlapping lower legs are cut at the boots' top, and a
+    // gap is filled with the top of the pants' own boots piece (its own pixels, extended).
+    function shinSeam(g) {
+      const r = { clipY: 0, fill: null };
+      if (!pick.pants || !pick.boots) return r;
+      const pa = armorOf(pick.pants), ba = armorOf(pick.boots);
+      if (pick.pants === pick.boots || (pa === "leather" && ba === "leather")) return r;
+      const top = BOOTS_TOP[ba][g][TIER_IX(pick.boots)];
+      // where the pants' own art ends: leather pants end at PANTS_END, others where their
+      // boots piece starts (BOOTS_TOP)
+      const end = pa === "leather" ? PANTS_END.leather[g][TIER_IX(pick.pants)] : BOOTS_TOP[pa][g][TIER_IX(pick.pants)];
+      if (end > top) r.clipY = top;
+      else if (end < top && top - end <= MAX_SHIN_GAP) {
+        // fill with the pants' own boots piece (leather pants: their tier's leather boots)
+        const y0 = pa === "leather" ? Math.min(BOOTS_TOP.leather[g][TIER_IX(pick.pants)], top) : end;
+        if (y0 < top) r.fill = { src: v(layerDir(pick.pants) + g + "-boots.png"), y0: y0, y1: top };
+      }
+      return r;
+    }
+    // chest of one type over pants of another whose waist sits lower: show the pants type's
+    // own waist/belt rows (from its chest piece) across the small gap
+    function waistFill(g) {
+      if (!pick.chest || !pick.pants) return null;
+      const ca = armorOf(pick.chest), pa = armorOf(pick.pants);
+      if (pick.chest === pick.pants || ca === "leather" || pa === "leather") return null;
+      const hc = HEM[ca][g][TIER_IX(pick.chest)], hp = HEM[pa][g][TIER_IX(pick.pants)];
+      if (hp > hc && hp - hc <= MAX_WAIST_GAP) return { src: v(layerDir(pick.pants) + g + "-chest.png"), y0: hc - 2, y1: hp };
+      return null;
+    }
+
     function render() {
       const g0 = ++gen;
       const g = gender;
       for (const slot of SLOTS) show("layer-" + slot, layerSrc(slot));
       const both = pick.pants && pick.boots;
+      const shin = shinSeam(g);
+      const clipCss = shin.clipY ? insetRows(0, shin.clipY) : "";
+      $("layer-pants").style.clipPath = clipCss;
+      $("layer-pantsunder").style.clipPath = clipCss;
+      show("layer-bootsfill", shin.fill ? shin.fill.src : "");
+      if (shin.fill) $("layer-bootsfill").style.clipPath = insetRows(shin.fill.y0, shin.fill.y1);
+      const wf = waistFill(g);
+      show("layer-waistfill", wf ? wf.src : "");
+      if (wf) $("layer-waistfill").style.clipPath = insetRows(wf.y0, wf.y1, (431 - WAIST_HALF[g]) / 864 * 100);
       // leather-only extras: hidden underlaps, sleeve clip masks, helmet liner/hair clip
       show("layer-bootsunder", both && isLeather("boots") && UNDERLAP.includes(tierOf(pick.boots))
         ? v("leather/" + tierOf(pick.boots) + "/layers/" + g + "-boots-under.png") : "");
@@ -259,6 +322,8 @@
       for (const s of SLOTS) {
         if (pick[s] && !isLeather(s)) occl.push(v(layerDir(pick[s]) + g + "-" + s + "-occl.png"));
       }
+      // pants' own boots piece used as shin filler: its base occluder applies too
+      if (shin.fill && !isLeather("pants")) occl.push(v(layerDir(pick.pants) + g + "-boots-occl.png"));
       const helmLeather = !!pick.helmet && isLeather("helmet");
       // Gloves worn over another tier's chest: punch the glove tier's clip mask out
       // of that chest, so a sleeve end flaring past the glove outline at the wrist
