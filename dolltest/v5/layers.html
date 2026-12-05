@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Guildmaster — leather layers</title>
+  <title>Guildmaster — armor layers</title>
   <style>
     :root { --bg: #7c7c7c; --ui: #1c1c1e; --ink: #f2f2f7; --muted: #a1a1aa; --accent: #d4a574; }
     * { box-sizing: border-box; }
@@ -91,13 +91,17 @@
     </div>
     <div class="controls">
       <div>
-        <h1>Leather paper doll</h1>
-        <div class="sub">Mix and match layers. Cloak sits behind the body. Face and hair use the new head layers (Face "Original" shows the old baked head). Your picks are saved in the link.</div>
+        <h1>Armor paper doll</h1>
+        <div class="sub">Mix and match armor: every slot picks its own armor type and tier. Cloak sits behind the body. Face and hair use the new head layers (Face "Original" shows the old baked head). Your picks are saved in the link.</div>
       </div>
       <div class="row">
         <span class="label">Body</span>
         <button type="button" id="btn-male" class="active">Male</button>
         <button type="button" id="btn-female">Female</button>
+      </div>
+      <div class="row">
+        <span class="label">Armor all</span>
+        <div class="presets" id="armor-presets"></div>
       </div>
       <div class="row">
         <span class="label">Set all</span>
@@ -124,6 +128,21 @@
     const TIER_LABEL = { common: "Common", masterwork: "Masterwork", green: "Green", blue: "Blue", purple: "Purple" };
     const SLOTS = ["helmet", "cloak", "chest", "gloves", "pants", "boots"];
     const SLOT_LABEL = { helmet: "Helmet", cloak: "Cloak", chest: "Chest", gloves: "Gloves", pants: "Pants", boots: "Boots" };
+    // Armor types. Leather is the original tester art (leather/<tier>/layers/, plain tier
+    // values in the link, e.g. chest=green). Other types are cut from Art's approved on-base
+    // mains into <armor>/<tier>/layers/ (link values like chest=plate:green).
+    const ARMORS = ["leather", "plate"];
+    const ARMOR_LABEL = { leather: "Leather", plate: "Plate", cloth: "Cloth", padded: "Padded", chain: "Chain" };
+    const ARMOR_SLOTS = {
+      leather: SLOTS,
+      plate: ["helmet", "chest", "gloves", "pants", "boots"],   // plate has no cloak
+    };
+    const armorOf = (val) => !val ? "" : (val.indexOf(":") >= 0 ? val.split(":")[0] : "leather");
+    const tierOf = (val) => !val ? "" : (val.indexOf(":") >= 0 ? val.split(":")[1] : val);
+    const mkPick = (armor, tier) => armor === "leather" ? tier : armor + ":" + tier;
+    const isLeather = (slot) => armorOf(pick[slot]) === "leather";
+    const layerDir = (val) => armorOf(val) + "/" + tierOf(val) + "/layers/";
+    let lastArmor = "leather";
     // Draw order is fixed in the HTML:
     //   cloak, base, liner, face, boots-underlap, pants, pants-underlap, boots, chest,
     //   gloves, hair, helmet.
@@ -137,7 +156,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261118-sleeve-edge";
+    const LAYER_V = "20261205-plate";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     // Tiers with hidden pants/boots underlaps (drawn only when both are on) so mixing
     // with another tier's boots or pants does not leave a strip of bare leg.
@@ -150,8 +169,10 @@
     const v = (p) => p + "?v=" + LAYER_V;
 
     function layerSrc(slot) {
-      const tier = pick[slot];
-      if (!tier) return "";
+      const val = pick[slot];
+      if (!val) return "";
+      if (armorOf(val) !== "leather") return v(layerDir(val) + gender + "-" + slot + ".png");
+      const tier = tierOf(val);
       if (face) {
         if (slot === "chest") return v(H + "chest/" + gender + "-" + tier + ".png");
         if (slot === "helmet") return v(H + "helmet/" + gender + "-" + tier + "-shell.png");
@@ -219,30 +240,42 @@
       const g = gender;
       for (const slot of SLOTS) show("layer-" + slot, layerSrc(slot));
       const both = pick.pants && pick.boots;
-      show("layer-bootsunder", both && UNDERLAP.includes(pick.boots)
-        ? v("leather/" + pick.boots + "/layers/" + g + "-boots-under.png") : "");
-      show("layer-pantsunder", both && PANTS_UNDERLAP.includes(pick.pants)
-        ? v("leather/" + pick.pants + "/layers/" + g + "-pants-under.png") : "");
-      const occl = OCCLUDE_SLOTS.filter((s) => pick[s]).map((s) => v("occlude/" + g + "-" + s + ".png"));
+      // leather-only extras: hidden underlaps, sleeve clip masks, helmet liner/hair clip
+      show("layer-bootsunder", both && isLeather("boots") && UNDERLAP.includes(tierOf(pick.boots))
+        ? v("leather/" + tierOf(pick.boots) + "/layers/" + g + "-boots-under.png") : "");
+      show("layer-pantsunder", both && isLeather("pants") && PANTS_UNDERLAP.includes(tierOf(pick.pants))
+        ? v("leather/" + tierOf(pick.pants) + "/layers/" + g + "-pants-under.png") : "");
+      // leather's base occluders (hands under gloves, feet/shins under boots, ...) only
+      // for leather pieces
+      const occl = OCCLUDE_SLOTS.filter((s) => pick[s] && isLeather(s)).map((s) => v("occlude/" + g + "-" + s + ".png"));
+      // non-leather pieces carry their own base occluder: bare-body edges the painted
+      // outfit covers with background (skin beside slimmer sleeves, hair outside headgear)
+      for (const s of SLOTS) {
+        if (pick[s] && !isLeather(s)) occl.push(v(layerDir(pick[s]) + g + "-" + s + "-occl.png"));
+      }
+      const helmLeather = !!pick.helmet && isLeather("helmet");
       // Gloves worn over another tier's chest: punch the glove tier's clip mask out
       // of that chest, so a sleeve end flaring past the glove outline at the wrist
       // doesn't poke out. The mask only covers wrist/forearm rows, beside and below
       // the glove, where the glove tier's own set shows nothing; the base body is
       // never clipped. Matching sets are untouched.
-      if (pick.gloves && pick.chest && pick.gloves !== pick.chest) {
-        const clip = v("leather/" + pick.gloves + "/layers/" + g + "-gloves-clip.png");
+      if (pick.gloves && pick.chest && pick.gloves !== pick.chest && isLeather("gloves")) {
+        const clip = v("leather/" + tierOf(pick.gloves) + "/layers/" + g + "-gloves-clip.png");
         setPunched("layer-chest", layerSrc("chest"), [clip], g0);
       }
       if (face) {
         setPunched("layer-base", v(H + "body-" + g + "-outfit.png"), occl, g0);
-        show("layer-liner", pick.helmet ? v(H + "helmet/" + g + "-" + pick.helmet + "-liner.png") : "");
-        show("layer-face", v(H + g + "/face-" + pad(face) + ".png"));
-        if (!hair) show("layer-hair", "");
+        show("layer-liner", helmLeather ? v(H + "helmet/" + g + "-" + tierOf(pick.helmet) + "-liner.png") : "");
+        const fsrc = v(H + g + "/face-" + pad(face) + ".png");
+        if (pick.helmet && !helmLeather) setPunched("layer-face", fsrc, [v(layerDir(pick.helmet) + g + "-helmet-occl.png")], g0);
+        else show("layer-face", fsrc);
+        // non-leather headgear hides all hair (no hair inside helmets, hoods or coifs)
+        if (!hair || (pick.helmet && !helmLeather)) show("layer-hair", "");
         else {
           // under a helmet: the tucked variant (hair_helm.py) - no hair inside the flaps,
           // the rest falls close behind the flaps with soft ends
           const hs = v(H + g + "/hair-" + pad(hair) + (pick.helmet ? "-helm" : "") + ".png");
-          if (pick.helmet) setPunched("layer-hair", hs, [v(H + "helmet/" + g + "-" + pick.helmet + "-clip.png")], g0);
+          if (pick.helmet) setPunched("layer-hair", hs, [v(H + "helmet/" + g + "-" + tierOf(pick.helmet) + "-clip.png")], g0);
           else show("layer-hair", hs);
         }
       } else {
@@ -252,8 +285,8 @@
         show("layer-face", "");
         // Common, masterwork, green, blue and purple female helmets are on-base cuts (single piece that
         // already includes the visible hair), so the extra hair plate is not drawn.
-        show("layer-hair", pick.helmet && g === "female" && !ONBASE.includes(pick.helmet)
-          ? v("hair/female-helmet-" + pick.helmet + ".png") : "");
+        show("layer-hair", helmLeather && g === "female" && !ONBASE.includes(tierOf(pick.helmet))
+          ? v("hair/female-helmet-" + tierOf(pick.helmet) + ".png") : "");
       }
       writeHash();
     }
@@ -280,17 +313,25 @@
       for (const s of SLOTS) {
         const t = p.get(s);
         if (t === "none") pick[s] = "";
-        else if (TIERS.includes(t)) pick[s] = t;
+        else if (t && TIERS.includes(tierOf(t)) && ARMORS.includes(armorOf(t)) && ARMOR_SLOTS[armorOf(t)].includes(s)) pick[s] = t;
       }
     }
 
     function syncUI() {
       $("btn-male").classList.toggle("active", gender === "male");
       $("btn-female").classList.toggle("active", gender === "female");
-      for (const s of SLOTS) $("sel-" + s).value = pick[s] || "none";
-      const vals = SLOTS.map((s) => pick[s] || "none");
-      const same = vals.every((x) => x === vals[0]) ? vals[0] : null;
+      for (const s of SLOTS) {
+        $("type-" + s).value = pick[s] ? armorOf(pick[s]) : "none";
+        $("sel-" + s).value = pick[s] ? tierOf(pick[s]) : "common";
+        $("sel-" + s).disabled = !pick[s];
+      }
+      const worn = SLOTS.filter((s) => pick[s]);
+      const tiers = worn.map((s) => tierOf(pick[s]));
+      const same = !worn.length ? "none" : (worn.length === SLOTS.length && tiers.every((x) => x === tiers[0]) ? tiers[0] : null);
       for (const btn of document.querySelectorAll("#presets button")) btn.classList.toggle("active", btn.dataset.tier === same);
+      const arms = worn.map((s) => armorOf(pick[s]));
+      const sameA = arms.length && arms.every((x) => x === arms[0]) ? arms[0] : null;
+      for (const btn of document.querySelectorAll("#armor-presets button")) btn.classList.toggle("active", btn.dataset.armor === sameA);
       $("sel-face").value = face ? String(face) : "orig";
       fillHair();
       $("sel-hair").value = hair ? String(hair) : "none";
@@ -317,8 +358,27 @@
       render();
     }
 
+    // Set all <tier>: every slot keeps its armor type (empty slots use the last
+    // armor picked with "Armor all", Leather by default); Bare takes everything off.
     function setAll(tier) {
-      for (const s of SLOTS) pick[s] = tier;
+      for (const s of SLOTS) {
+        if (!tier) { pick[s] = ""; continue; }
+        let a = pick[s] ? armorOf(pick[s]) : lastArmor;
+        if (!ARMOR_SLOTS[a].includes(s)) { pick[s] = ""; continue; }
+        pick[s] = mkPick(a, tier);
+      }
+      syncUI();
+      render();
+    }
+
+    // Armor all <type>: every slot switches to that armor type, keeping its tier
+    // (slots the type has no art for, e.g. a plate cloak, are taken off).
+    function setArmor(armor) {
+      lastArmor = armor;
+      for (const s of SLOTS) {
+        const tier = pick[s] ? tierOf(pick[s]) : "common";
+        pick[s] = ARMOR_SLOTS[armor].includes(s) ? mkPick(armor, tier) : "";
+      }
       syncUI();
       render();
     }
@@ -334,12 +394,24 @@
       gender = g;
       face = 1 + rnd(10);
       hair = 1 + rnd(10);
-      for (const s of SLOTS) pick[s] = Math.random() < (RANDOM_NONE[s] || 0) ? "" : TIERS[rnd(TIERS.length)];
+      for (const s of SLOTS) {
+        const types = ARMORS.filter((a) => ARMOR_SLOTS[a].includes(s));
+        pick[s] = Math.random() < (RANDOM_NONE[s] || 0) ? "" : mkPick(types[rnd(types.length)], TIERS[rnd(TIERS.length)]);
+      }
       syncUI();
       render();
     }
 
     function buildUI() {
+      const apre = $("armor-presets");
+      for (const a of ARMORS) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = ARMOR_LABEL[a];
+        b.dataset.armor = a;
+        b.addEventListener("click", () => setArmor(a));
+        apre.appendChild(b);
+      }
       const presets = $("presets");
       for (const t of TIERS) {
         const b = document.createElement("button");
@@ -363,24 +435,40 @@
         const lab = document.createElement("span");
         lab.className = "label";
         lab.textContent = SLOT_LABEL[s];
-        const sel = document.createElement("select");
-        sel.id = "sel-" + s;
+        // armor type picker (None + every type with art for this slot) + tier picker
+        const typ = document.createElement("select");
+        typ.id = "type-" + s;
         const optNone = document.createElement("option");
         optNone.value = "none";
         optNone.textContent = "None";
-        sel.appendChild(optNone);
+        typ.appendChild(optNone);
+        for (const a of ARMORS) {
+          if (!ARMOR_SLOTS[a].includes(s)) continue;
+          const o = document.createElement("option");
+          o.value = a;
+          o.textContent = ARMOR_LABEL[a];
+          typ.appendChild(o);
+        }
+        const sel = document.createElement("select");
+        sel.id = "sel-" + s;
         for (const t of TIERS) {
           const o = document.createElement("option");
           o.value = t;
           o.textContent = TIER_LABEL[t];
           sel.appendChild(o);
         }
+        typ.addEventListener("change", () => {
+          pick[s] = typ.value === "none" ? "" : mkPick(typ.value, pick[s] ? tierOf(pick[s]) : sel.value);
+          syncUI();
+          render();
+        });
         sel.addEventListener("change", () => {
-          pick[s] = sel.value === "none" ? "" : sel.value;
+          pick[s] = mkPick(pick[s] ? armorOf(pick[s]) : lastArmor, sel.value);
           syncUI();
           render();
         });
         row.appendChild(lab);
+        row.appendChild(typ);
         row.appendChild(sel);
         box.appendChild(row);
       }
