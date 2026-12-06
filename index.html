@@ -1428,8 +1428,10 @@ const ARMOR_STEP = 1;
 const ARMOR_COLOR_STEP = {junk:0, common:1, uncommon:2, rare:3, epic:4};
 const ARMOR_K = {junk:0.38, common:0.58, uncommon:0.74, rare:0.82, epic:0.8};
 const UNIQUE_BONUS = 1;          // road-stall uniques get +1 ATK / +1 DEF over a normal item of their colour
-const ARMOR_SLOTS = ["head","cloak","chest","hands","legs","feet"];
-const SLOT_LABEL = {head:"Head", cloak:"Cloak", chest:"Chest", hands:"Hands", legs:"Legs", feet:"Feet"};
+/* Dec 6 2026: cloaks are gone (no cloak slot, items, loot or shop stock). SLOT_BASE.cloak and
+   ARMOR_DEF_ORDER still list it only so every other slot keeps exactly the defense it had. */
+const ARMOR_SLOTS = ["head","chest","hands","legs","feet"];
+const SLOT_LABEL = {head:"Head", chest:"Chest", hands:"Hands", legs:"Legs", feet:"Feet"};
 function weaponCost(atk, ab){ return Math.round(3 + 1.55*atk*atk) + (ab||0); }
 function armorCost(def){ return Math.round(2 + 1.65*def*def); }
 function shieldCost(def, ab){ return 8 + def*12 + (ab||0); }
@@ -1489,7 +1491,6 @@ const AB_TIERS = {uncommon:0, rare:1, epic:2};
 const ARMOR_MATS = [["cloth","light"],["padded","light"],["leather","medium"],["chain","medium"],["scale","medium"],["plate","heavy"]];
 const ARMOR_NAMES = {
   head:{cloth:"Cloth Hood", padded:"Padded Cap", leather:"Leather Cap", chain:"Chain Coif", scale:"Scale Helm", plate:"Plate Helm"},
-  cloak:{cloth:"Cloth Cloak", padded:"Padded Cloak", leather:"Leather Cloak"},
   chest:{cloth:"Cloth Tunic", padded:"Padded Jack", leather:"Leather Jerkin", chain:"Chain Hauberk", scale:"Scale Cuirass", plate:"Plate Cuirass"},
   hands:{cloth:"Cloth Gloves", padded:"Padded Gloves", leather:"Leather Gloves", chain:"Chain Mitts", scale:"Scale Gauntlets", plate:"Plate Gauntlets"},
   legs:{cloth:"Cloth Trousers", padded:"Padded Breeches", leather:"Leather Leggings", chain:"Chain Chausses", scale:"Scale Greaves", plate:"Plate Greaves"},
@@ -1498,8 +1499,7 @@ const ARMOR_NAMES = {
 /* whole numbers only: a full set of one weight and colour keeps the same total it had with half points,
    and the leftover points go to the slots that were closest to the next point (chest and legs first on ties) */
 const ARMOR_DEF_ORDER = ["chest","legs","head","cloak","hands","feet"];
-/* cloaks only come in these materials, and any class can wear one (old mantles became the Leather Cloak of their tier) */
-const CLOAK_MATS = ["cloth","padded","leather"];
+/* old Mantle ids pointed at the Leather Cloak; cloaks are gone now, so these resolve to nothing */
 function cloakFixId(id){
   const m = typeof id==="string" && /^a_cloak_(chain|scale|plate|fullplate)_([a-z]+)$/.exec(id);
   return m ? "a_cloak_leather_"+m[2] : id;
@@ -1589,7 +1589,6 @@ const ARMORS = [];
   });
   ARMOR_SLOTS.forEach(slot=>{
     ARMOR_MATS.forEach(([mat, wt])=>{
-      if(slot==="cloak" && CLOAK_MATS.indexOf(mat)<0) return;
       GEAR_RANDOM_TIERS.forEach(r=>{ ARMORS.push(mkArmor(slot, mat, wt, r)); });
     });
   });
@@ -1740,7 +1739,7 @@ function gearMigratePerson(p){
       else { if(it.id!==p.offhand) n++; p.offhand = it.id; }
     }
   }
-  // armor: every worn piece goes into its own slot (old Arms became Cloak)
+  // armor: every worn piece goes into its own slot (old Arms / Cloak pieces no longer resolve and are dropped)
   const old = Object.assign({}, p.slots||{});
   if(p.armor && !old.chest) old.chest = p.armor;
   p.slots = {};
@@ -1765,6 +1764,14 @@ function gearMigrateItem(o){
   Object.assign(o, gearCopy(it));
   return n;
 }
+/* a stored cloak (or old Arms piece, which used to become a cloak) that no longer exists */
+function isDeadCloak(x, key){
+  if(typeof x==="string") return /^_roadStock_armor$/.test(key||"") && /^a_cloak_/.test(x) && !GEAR_IDX.has(x);
+  if(!x || typeof x!=="object" || typeof x.id!=="string") return false;
+  if(x.kind && x.kind!=="armor") return false;
+  if(GEAR_IDX.has(x.id)) return false;
+  return /^a_cloak_/.test(x.id) || x.slot==="cloak" || x.slot==="arms";
+}
 /* walk a whole save: people, racks, shop, pending loot, road stock, quest and event references. Safe to run on every load. */
 function migrateGearState(root){
   const seen = new WeakSet(); let changed = 0;
@@ -1779,9 +1786,12 @@ function migrateGearState(root){
           const it = gearResolve(kind, o[i]);
           if(it && it.id!==o[i]){ o[i] = it.id; changed++; }
         }
+        for(let i=o.length-1;i>=0;i--){ if(isDeadCloak(o[i], key)){ o.splice(i,1); changed++; } }
         return;
       }
       o.forEach(x=>walk(x));
+      // cloaks are gone: drop any stored cloak / old Arms piece that no longer resolves
+      for(let i=o.length-1;i>=0;i--){ if(isDeadCloak(o[i], key)){ o.splice(i,1); changed++; } }
       return;
     }
     if(typeof o.cls==="string" && ("weapon" in o || "armor" in o || "slots" in o || "offhand" in o)) changed += gearMigratePerson(o);
@@ -2181,6 +2191,7 @@ function wearArmor(p, id){
   if(!it) return;
   ensureSlots(p);
   const slot = armorSlotOf(it);
+  if(ARMOR_SLOTS.indexOf(slot)<0) return;   // no cloak slot any more
   p.slots[slot] = it.id;
   if(slot==="chest") p.armor = it.id;
 }
@@ -8999,7 +9010,9 @@ function armorWtOf(it){
 function ensureSlots(p){
   if(!p) return;
   if(!p.slots) p.slots={};
-  if(p.slots.arms!==undefined){ if(!p.slots.cloak) p.slots.cloak=p.slots.arms; delete p.slots.arms; }
+  // cloaks are gone: an old Arms or Cloak piece is simply dropped
+  if(p.slots.arms!==undefined) delete p.slots.arms;
+  if(p.slots.cloak!==undefined) delete p.slots.cloak;
   if(p.armor && !p.slots.chest){ const a = catalog("armor", p.armor); if(a && armorSlotOf(a)==="chest") p.slots.chest = a.id; }
 }
 function wornArmor(p){
@@ -9025,7 +9038,7 @@ function canWield(p, item){
   if(item.kind==="armor"){
     const src = item.wt ? item : (catalog("armor", item.id)||item);
     const wt = src.wt || "light";
-    if(src.slot==="cloak" || src.slot==="arms") return true;
+    if(src.slot==="cloak" || src.slot==="arms") return false;
     if(p.cls==="Mage" && wt!=="light") return false;
     if(p.cls==="Rogue" && wt==="heavy") return false;
     return true;
@@ -12573,8 +12586,8 @@ function helpPage(id){
     <p class="tiny">Green, Blue and Purple shields carry an ability too.</p>
     <h4>Weapon abilities</h4>${abRows}
     <h4>Armor</h4>
-    <p class="tiny">Six slots: Head, Cloak, Chest, Hands, Legs, Feet. Armor has no abilities, only defense. Defense is the slot's base (Cloak ${SLOT_BASE.cloak}, Chest ${SLOT_BASE.chest}, Legs ${SLOT_BASE.legs}, Hands ${SLOT_BASE.hands}, Feet ${SLOT_BASE.feet}, Head ${SLOT_BASE.head}) plus the weight (Light +${WEIGHT_ADD.light}, Medium +${WEIGHT_ADD.medium}, Heavy +${WEIGHT_ADD.heavy}) plus ${ARMOR_STEP} for each colour above Gray, then scaled to the guild's level curve. All defense is whole numbers: a full set adds up to the same total as before, spread across the slots. Light is Cloth or Padded. Medium is Leather, Chain or Scale. Heavy is Plate. Cloth and Padded are the same; only the name differs. Mages wear Light only. Rogues cannot wear Heavy. Cloaks are the exception: they only come in Cloth, Padded or Leather, and anyone can wear any cloak, Mages included.</p>
-    <p class="tiny">Defense per piece, in the order Head · Cloak · Chest · Hands · Legs · Feet:</p>
+    <p class="tiny">Five slots: Head, Chest, Hands, Legs, Feet. Armor has no abilities, only defense. Defense is the slot's base (Chest ${SLOT_BASE.chest}, Legs ${SLOT_BASE.legs}, Hands ${SLOT_BASE.hands}, Feet ${SLOT_BASE.feet}, Head ${SLOT_BASE.head}) plus the weight (Light +${WEIGHT_ADD.light}, Medium +${WEIGHT_ADD.medium}, Heavy +${WEIGHT_ADD.heavy}) plus ${ARMOR_STEP} for each colour above Gray, then scaled to the guild's level curve. All defense is whole numbers: a full set adds up to the same total as before, spread across the slots. Light is Cloth or Padded. Medium is Leather, Chain or Scale. Heavy is Plate. Cloth and Padded are the same; only the name differs. Mages wear Light only. Rogues cannot wear Heavy.</p>
+    <p class="tiny">Defense per piece, in the order Head · Chest · Hands · Legs · Feet:</p>
     ${wtRows}
     <h4>Unique gear</h4>
     ${uniq(WEAPONS)}${uniq(ARMORS)}`;
@@ -12667,6 +12680,7 @@ function helpPage(id){
 }
 
 const PATCH_LOG = [
+  {d:"2026-12-06", t:"Cloaks are gone. Armor now has five slots: Head, Chest, Hands, Legs, Feet. Any cloak you owned, wore or had in a shop or loot list is removed when you open the game. Every other piece keeps its defense."},
   {d:"2026-11-30", t:"Full Plate armor is gone. Plate is now the heaviest armor. Any Full Plate you owned became the Plate of the same colour and slot."},
   {d:"2026-11-20", t:"👤 Guilds: the living / cap count under This guild's roster is gone."},
   {d:"2026-11-20", t:"👤 Guilds: the intro paragraph at the top is gone."},
