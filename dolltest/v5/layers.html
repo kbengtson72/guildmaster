@@ -75,6 +75,42 @@
       .stage-randoms { margin-top: 6px; gap: 6px; }
       .stage-randoms button { min-height: 44px !important; font-size: 0.9rem !important; padding: 10px 8px !important; }
     }
+    /* Slot lock: 44px tap target for iOS Home Screen. Gold padlock = locked. */
+    .slot { flex-wrap: wrap; }
+    .slot .label { flex: 1 1 auto; }
+    .lock {
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px !important;
+      padding: 0 !important;
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #5a5a60;
+      background: #2a2a2e;
+      color: #d0d0d6;
+      border-radius: 10px;
+      line-height: 0;
+    }
+    .lock svg { width: 22px; height: 22px; display: block; }
+    .lock .icon-locked { display: none; }
+    .lock.is-locked .icon-unlocked { display: none; }
+    .lock.is-locked .icon-locked { display: block; }
+    .lock.is-locked {
+      background: var(--accent);
+      border-color: #f0c38a;
+      color: #1a120a;
+    }
+    .slot-picks { display: flex; gap: 8px; flex: 1 1 100%; min-width: 0; }
+    .slot-picks select { flex: 1; min-width: 0; }
+    @media (max-width: 700px) {
+      .lock { min-height: 44px !important; min-width: 44px !important; width: 44px; padding: 0 !important; }
+      .slot .label { width: auto !important; flex: 1 1 auto; }
+      .slot-picks { gap: 4px; }
+    }
   </style>
 </head>
 <body>
@@ -101,7 +137,7 @@
     <div class="controls">
       <div>
         <h1>Armor paper doll</h1>
-        <div class="sub">Mix and match armor: every slot picks its own armor type and tier. Face and hair use the new head layers (Face "Original" shows the old baked head). Your picks are saved in the link.</div>
+        <div class="sub">Mix and match armor: every slot picks its own armor type and tier. Face and hair use the new head layers (Face "Original" shows the old baked head). Your picks are saved in the link. Tap a padlock to keep that slot when you hit Random; locks stay on this device.</div>
       </div>
       <div class="row">
         <span class="label">Body</span>
@@ -158,6 +194,21 @@
     // base plus the tucked hair plate.
     let gender = "male";
     const pick = Object.fromEntries(SLOTS.map((s) => [s, "common"]));
+    // Per-slot locks: Random skips a locked slot; manual changes still work.
+    // Stored in localStorage (not the link) so they survive a reload.
+    const LOCK_KEY = "dolltest-v5-locks";
+    const locked = Object.fromEntries(SLOTS.map((s) => [s, false]));
+    const LOCK_ICON = '<svg class="icon-unlocked" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="11" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg><svg class="icon-locked" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="11" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    function loadLocks() {
+      try {
+        const data = JSON.parse(localStorage.getItem(LOCK_KEY) || "null");
+        if (!data || typeof data !== "object") return;
+        for (const s of SLOTS) if (typeof data[s] === "boolean") locked[s] = data[s];
+      } catch (e) {}
+    }
+    function saveLocks() {
+      try { localStorage.setItem(LOCK_KEY, JSON.stringify(locked)); } catch (e) {}
+    }
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
@@ -381,6 +432,12 @@
         $("type-" + s).value = pick[s] ? armorOf(pick[s]) : "none";
         $("sel-" + s).value = pick[s] ? tierOf(pick[s]) : "common";
         $("sel-" + s).disabled = !pick[s];
+        const btn = $("lock-" + s);
+        const on = !!locked[s];
+        btn.classList.toggle("is-locked", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.title = on ? (SLOT_LABEL[s] + " locked") : ("Lock " + SLOT_LABEL[s]);
+        btn.setAttribute("aria-label", btn.title);
       }
       const worn = SLOTS.filter((s) => pick[s]);
       const tiers = worn.map((s) => tierOf(pick[s]));
@@ -442,8 +499,9 @@
 
     // Random Male / Random Female: everything the tester can show for that body only
     // (the gender is never changed by Random). Face (new head layers 1-10, so
-    // hair always applies), hair 1-10, and a tier for every gear slot. The helmet is
-    // sometimes left off, gloves rarely; chest, pants and boots are always worn.
+    // hair always applies), hair 1-10, and a tier for every unlocked gear slot.
+    // Locked slots keep their current piece (manual changes still work). The helmet
+    // is sometimes left off, gloves rarely; chest, pants and boots are always worn.
     const RANDOM_NONE = { helmet: 0.3, gloves: 0.1, chest: 0, pants: 0, boots: 0 };
     const rnd = (n) => Math.floor(Math.random() * n);
     function randomize(g) {
@@ -451,6 +509,7 @@
       face = 1 + rnd(10);
       hair = 1 + rnd(10);
       for (const s of SLOTS) {
+        if (locked[s]) continue;
         const types = ARMORS.filter((a) => ARMOR_SLOTS[a].includes(s));
         pick[s] = Math.random() < (RANDOM_NONE[s] || 0) ? "" : mkPick(types[rnd(types.length)], TIERS[rnd(TIERS.length)]);
       }
@@ -523,9 +582,23 @@
           syncUI();
           render();
         });
+        const lockBtn = document.createElement("button");
+        lockBtn.type = "button";
+        lockBtn.className = "lock";
+        lockBtn.id = "lock-" + s;
+        lockBtn.innerHTML = LOCK_ICON;
+        lockBtn.addEventListener("click", () => {
+          locked[s] = !locked[s];
+          saveLocks();
+          syncUI();
+        });
+        const picks = document.createElement("div");
+        picks.className = "slot-picks";
+        picks.appendChild(typ);
+        picks.appendChild(sel);
         row.appendChild(lab);
-        row.appendChild(typ);
-        row.appendChild(sel);
+        row.appendChild(lockBtn);
+        row.appendChild(picks);
         box.appendChild(row);
       }
 
@@ -551,6 +624,7 @@
       window.addEventListener("hashchange", () => { readHash(); syncUI(); render(); });
     }
 
+    loadLocks();
     buildUI();
     readHash();
     syncUI();
