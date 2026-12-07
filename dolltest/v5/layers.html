@@ -212,7 +212,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261207-finalpadded";
+    const LAYER_V = "20261207-noskirtlegs";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -220,16 +220,24 @@
     const pad = (n) => String(n).padStart(2, "0");
     const v = (p) => p + "?v=" + LAYER_V;
 
-    // Dec 7 2026: Kevin asked for one exception to the no-combo-logic rule (t931u).
-    // Cloth purple legs include the coat skirt (the "top connector"). When those
-    // legs are worn with any chest that is not cloth purple (another cloth tier,
-    // another armor type, or no chest), use the coat-free legs instead.
-    function clothPurpleNocoat() {
-      return !!pick.pants
-        && armorOf(pick.pants) === "cloth" && tierOf(pick.pants) === "purple"
-        && !(pick.chest && armorOf(pick.chest) === "cloth" && tierOf(pick.chest) === "purple");
+    // Dec 7 2026: Kevin asked for one exception to the no-combo-logic rule (t931u, t938u).
+    // Some cloth pants include a tunic/coat skirt (the "top connector"). When those
+    // legs are worn with any chest that is not the same cloth tier (another cloth
+    // tier, another armor type, or no chest), use the coat-free legs instead.
+    // Female cloth masterwork/green/blue tops end at the belt, so they have no
+    // plain-pants variant. Purple was wired first; common/masterwork/green/blue
+    // male and common female follow the same pants-nocoat stem.
+    const CLOTH_NOCOAT = {
+      male: ["common", "masterwork", "green", "blue", "purple"],
+      female: ["common", "purple"],
+    };
+    function clothNocoat() {
+      if (!pick.pants || armorOf(pick.pants) !== "cloth") return false;
+      const t = tierOf(pick.pants);
+      if (!(CLOTH_NOCOAT[gender] || []).includes(t)) return false;
+      return !(pick.chest && armorOf(pick.chest) === "cloth" && tierOf(pick.chest) === t);
     }
-    function pantsStem() { return clothPurpleNocoat() ? "pants-nocoat" : "pants"; }
+    function pantsStem() { return clothNocoat() ? "pants-nocoat" : "pants"; }
 
     function layerSrc(slot) {
       const val = pick[slot];
@@ -337,8 +345,8 @@
     // own waist/belt rows (from its chest piece) across the small gap
     function waistFill(g) {
       if (!pick.chest || !pick.pants) return null;
-      // nocoat purple legs: do not fill the waist from the purple chest (that is the coat)
-      if (clothPurpleNocoat()) return null;
+      // nocoat/noskirt cloth legs: do not fill the waist from that tier's chest (that is the coat)
+      if (clothNocoat()) return null;
       const ca = armorOf(pick.chest), pa = armorOf(pick.pants);
       if (pick.chest === pick.pants) return null;
       const hc = HEM[ca][g][TIER_IX(pick.chest)], hp = HEM[pa][g][TIER_IX(pick.pants)];
