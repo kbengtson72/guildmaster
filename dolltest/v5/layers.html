@@ -161,7 +161,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261206-nocloak";
+    const LAYER_V = "20261207-finalcloth";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -236,7 +236,7 @@
     // ends / its pants start. Same cut for every type.
     const TIER_IX = (val) => TIERS.indexOf(tierOf(val));
     const BOOTS_TOP = {
-      cloth:   { male: [1008, 1022, 1000, 1000, 1005], female: [1008, 1008, 1008, 1008, 1008] },
+      cloth:   { male: [1008, 1022, 1000, 997, 997], female: [1008, 1008, 1000, 982, 982] },
       padded:  { male: [1022, 1008, 935, 935, 935], female: [1022, 1008, 940, 940, 940] },
       chain:   { male: [915, 910, 880, 893, 880], female: [928, 920, 880, 893, 880] },
       plate:   { male: [850, 850, 850, 850, 850], female: [850, 850, 850, 850, 850] },
