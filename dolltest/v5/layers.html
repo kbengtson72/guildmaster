@@ -212,13 +212,13 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261208-clothfinal2";
+    const LAYER_V = "20261208-cavalier";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
     const $ = (id) => document.getElementById(id);
     const pad = (n) => String(n).padStart(2, "0");
-    const FACE_OCCL_HELMETS = ["cloth:blue", "cloth:green"];
+    const FACE_OCCL_HELMETS = ["cloth:blue", "cloth:green", "cloth:purple"];
     const v = (p) => p + "?v=" + LAYER_V;
 
     // Dec 7 2026: Kevin asked for one exception to the no-combo-logic rule (t931u, t938u).
