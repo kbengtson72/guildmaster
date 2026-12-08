@@ -212,7 +212,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261207-mwberet";
+    const LAYER_V = "20261208-leatherfinal";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -242,8 +242,6 @@
     function layerSrc(slot) {
       const val = pick[slot];
       if (!val) return "";
-      // leather helmets keep their own art (shell + liner with the new heads)
-      if (armorOf(val) === "leather" && slot === "helmet" && face) return v(H + "helmet/" + gender + "-" + tierOf(val) + "-shell.png");
       const stem = (slot === "pants") ? pantsStem() : slot;
       return v(layerDir(val) + gender + "-" + stem + ".png");
     }
@@ -311,7 +309,7 @@
       padded:  { male: [1000, 985, 920, 920, 920], female: [1009, 996, 922, 922, 922] },
       chain:   { male: [915, 910, 880, 893, 880], female: [928, 920, 880, 893, 880] },
       plate:   { male: [850, 850, 850, 850, 850], female: [850, 850, 850, 850, 850] },
-      leather: { male: [882, 893, 888, 882, 882], female: [921, 872, 872, 872, 872] },
+      leather: { male: [876, 885, 877, 903, 903], female: [915, 870, 874, 880, 880] },
     };
     const HEM = {
       cloth:  { male: [495, 495, 495, 495, 495], female: [455, 520, 520, 505, 520] },
@@ -368,41 +366,29 @@
       if (wf) $("layer-waistfill").style.clipPath = insetRows(wf.y0, wf.y1, (431 - WAIST_HALF[g]) / 864 * 100);
       // every piece carries its own base occluder: bare-body edges the painted outfit
       // covers with background (skin beside slimmer sleeves, hair/scalp outside a cap).
-      // Leather helmets keep their liner/hair clip instead.
       const occl = [];
       for (const s of SLOTS) {
-        if (pick[s] && !(s === "helmet" && isLeather(s))) {
+        if (pick[s]) {
           const stem = (s === "pants") ? pantsStem() : s;
           occl.push(v(layerDir(pick[s]) + g + "-" + stem + "-occl.png"));
         }
       }
       // pants' own boots piece used as shin filler: its base occluder applies too
       if (shin.fill) occl.push(v(layerDir(pick.pants) + g + "-boots-occl.png"));
-      const helmLeather = !!pick.helmet && isLeather("helmet");
       if (face) {
         setPunched("layer-base", v(H + "body-" + g + "-outfit.png"), occl, g0);
-        show("layer-liner", helmLeather ? v(H + "helmet/" + g + "-" + tierOf(pick.helmet) + "-liner.png") : "");
+        show("layer-liner", "");
         const fsrc = v(H + g + "/face-" + pad(face) + ".png");
-        if (pick.helmet && !helmLeather) setPunched("layer-face", fsrc, [v(layerDir(pick.helmet) + g + "-helmet-occl.png")], g0);
+        if (pick.helmet) setPunched("layer-face", fsrc, [v(layerDir(pick.helmet) + g + "-helmet-occl.png")], g0);
         else show("layer-face", fsrc);
-        // non-leather headgear hides all hair (no hair inside helmets, hoods or coifs)
-        if (!hair || (pick.helmet && !helmLeather)) show("layer-hair", "");
-        else {
-          // under a helmet: the tucked variant (hair_helm.py) - no hair inside the flaps,
-          // the rest falls close behind the flaps with soft ends
-          const hs = v(H + g + "/hair-" + pad(hair) + (pick.helmet ? "-helm" : "") + ".png");
-          if (pick.helmet) setPunched("layer-hair", hs, [v(H + "helmet/" + g + "-" + tierOf(pick.helmet) + "-clip.png")], g0);
-          else show("layer-hair", hs);
-        }
+        // every helmet (leather included) is one cut piece: no hair inside the headgear
+        show("layer-hair", !hair || pick.helmet ? "" : v(H + g + "/hair-" + pad(hair) + ".png"));
       } else {
         const useNohair = !!pick.helmet && g === "female";
         setPunched("layer-base", v("base-" + g + (useNohair ? "-nohair" : "") + ".png"), occl, g0);
         show("layer-liner", "");
         show("layer-face", "");
-        // Common, masterwork, green, blue and purple female helmets are on-base cuts (single piece that
-        // already includes the visible hair), so the extra hair plate is not drawn.
-        show("layer-hair", helmLeather && g === "female" && !ONBASE.includes(tierOf(pick.helmet))
-          ? v("hair/female-helmet-" + tierOf(pick.helmet) + ".png") : "");
+        show("layer-hair", "");
       }
       writeHash();
     }
