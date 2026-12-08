@@ -212,12 +212,13 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261208-clothfinal";
+    const LAYER_V = "20261208-clothfinal2";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
     const $ = (id) => document.getElementById(id);
     const pad = (n) => String(n).padStart(2, "0");
+    const FACE_OCCL_HELMETS = ["cloth:blue", "cloth:green"];
     const v = (p) => p + "?v=" + LAYER_V;
 
     // Dec 7 2026: Kevin asked for one exception to the no-combo-logic rule (t931u, t938u).
@@ -379,7 +380,12 @@
         setPunched("layer-base", v(H + "body-" + g + "-outfit.png"), occl, g0);
         show("layer-liner", "");
         const fsrc = v(H + g + "/face-" + pad(face) + ".png");
-        if (pick.helmet) setPunched("layer-face", fsrc, [v(layerDir(pick.helmet) + g + "-helmet-occl.png")], g0);
+        if (pick.helmet) {
+          const fmasks = [v(layerDir(pick.helmet) + g + "-helmet-occl.png")];
+          // cloth blue/green caps: per-face cleanup of hair wisps / scalp haze beside the cap
+          if (FACE_OCCL_HELMETS.includes(pick.helmet)) fmasks.push(v(layerDir(pick.helmet) + g + "-helmet-occl-f" + pad(face) + ".png"));
+          setPunched("layer-face", fsrc, fmasks, g0);
+        }
         else show("layer-face", fsrc);
         // every helmet (leather included) is one cut piece: no hair inside the headgear
         show("layer-hair", !hair || pick.helmet ? "" : v(H + g + "/hair-" + pad(hair) + ".png"));
