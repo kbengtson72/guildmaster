@@ -212,7 +212,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261215-cpcollar";
+    const LAYER_V = "20261215-cphead";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -378,7 +378,8 @@
       if (shin.fill) occl.push(v(layerDir(pick.pants) + g + "-boots-occl.png"));
       if (face) {
         setPunched("layer-base", v(H + "body-" + g + "-outfit.png"), occl, g0);
-        show("layer-liner", "");
+        if (g === "female" && pick.helmet === "cloth:purple") show("layer-liner", v(layerDir(pick.helmet) + "female-head-under-purple.png"));
+        else show("layer-liner", "");
         const fsrc = v(H + g + "/face-" + pad(face) + ".png");
         if (pick.helmet) {
           const fmasks = [v(layerDir(pick.helmet) + g + "-helmet-occl.png")];
