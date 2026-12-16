@@ -212,7 +212,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261215-chest10";
+    const LAYER_V = "20261216-pcwaist";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -239,11 +239,19 @@
       return !(pick.chest && armorOf(pick.chest) === "cloth" && tierOf(pick.chest) === t);
     }
     function pantsStem() { return clothNocoat() ? "pants-nocoat" : "pants"; }
+    // Female padded common: the pants layer has a low-rise natural waistband that leaves a
+    // cut-looking band under the matching padded common jacket. With that matching chest,
+    // use the earlier skirt-top pants (female-pants-matching.png). Occluders stay on the
+    // normal "pants" stem. If the matching file is missing, layer-pants falls back below.
+    function paddedMatching() {
+      return gender === "female" && pick.pants === "padded:common" && pick.chest === "padded:common";
+    }
+    function pantsImgStem() { return paddedMatching() ? "pants-matching" : pantsStem(); }
 
     function layerSrc(slot) {
       const val = pick[slot];
       if (!val) return "";
-      const stem = (slot === "pants") ? pantsStem() : slot;
+      const stem = (slot === "pants") ? pantsImgStem() : slot;
       return v(layerDir(val) + gender + "-" + stem + ".png");
     }
 
@@ -294,6 +302,13 @@
         el.src = src;
       });
     }
+
+    // matching pants missing or failed to load: fall back to the normal female-pants.png
+    $("layer-pants").addEventListener("error", () => {
+      const el = $("layer-pants");
+      const src = el.getAttribute("src") || "";
+      if (src.includes("-pants-matching.png")) el.src = src.replace("-pants-matching.png", "-pants.png");
+    });
 
     function show(id, src) {
       const el = $(id);
