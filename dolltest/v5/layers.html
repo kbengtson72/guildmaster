@@ -212,7 +212,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261216-lpurmid";
+    const LAYER_V = "20261216-phneck";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -247,11 +247,19 @@
       return gender === "female" && pick.pants === "padded:common" && pick.chest === "padded:common";
     }
     function pantsImgStem() { return paddedMatching() ? "pants-matching" : pantsStem(); }
+    // Plate helmet over a chest that is not plate: use the cut version with the neck guard
+    // (gorget / mail aventail) removed, so the helmet sits on the neck above that chest.
+    // Plate chest or no chest keeps the full helmet. Image and occluder both switch stems;
+    // a missing nonplate image falls back to the normal helmet below.
+    function plateHelmNeckCut() {
+      return armorOf(pick.helmet) === "plate" && !!pick.chest && armorOf(pick.chest) !== "plate";
+    }
+    function helmetStem() { return plateHelmNeckCut() ? "helmet-nonplate" : "helmet"; }
 
     function layerSrc(slot) {
       const val = pick[slot];
       if (!val) return "";
-      const stem = (slot === "pants") ? pantsImgStem() : slot;
+      const stem = (slot === "pants") ? pantsImgStem() : (slot === "helmet") ? helmetStem() : slot;
       return v(layerDir(val) + gender + "-" + stem + ".png");
     }
 
@@ -308,6 +316,13 @@
       const el = $("layer-pants");
       const src = el.getAttribute("src") || "";
       if (src.includes("-pants-matching.png")) el.src = src.replace("-pants-matching.png", "-pants.png");
+    });
+
+    // nonplate helmet missing or failed to load: fall back to the full helmet
+    $("layer-helmet").addEventListener("error", () => {
+      const el = $("layer-helmet");
+      const src = el.getAttribute("src") || "";
+      if (src.includes("-helmet-nonplate.png")) el.src = src.replace("-helmet-nonplate.png", "-helmet.png");
     });
 
     function show(id, src) {
@@ -385,7 +400,7 @@
       const occl = [];
       for (const s of SLOTS) {
         if (pick[s]) {
-          const stem = (s === "pants") ? pantsStem() : s;
+          const stem = (s === "pants") ? pantsStem() : (s === "helmet") ? helmetStem() : s;
           occl.push(v(layerDir(pick[s]) + g + "-" + stem + "-occl.png"));
         }
       }
@@ -397,7 +412,7 @@
         else show("layer-liner", "");
         const fsrc = v(H + g + "/face-" + pad(face) + ".png");
         if (pick.helmet) {
-          const fmasks = [v(layerDir(pick.helmet) + g + "-helmet-occl.png")];
+          const fmasks = [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-occl.png")];
           // cloth blue/green caps: per-face cleanup of hair wisps / scalp haze beside the cap
           if (FACE_OCCL_HELMETS.includes(pick.helmet)) fmasks.push(v(layerDir(pick.helmet) + g + "-helmet-occl-f" + pad(face) + ".png"));
           setPunched("layer-face", fsrc, fmasks, g0);
