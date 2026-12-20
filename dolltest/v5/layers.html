@@ -212,7 +212,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261220-platecommonhelm";
+    const LAYER_V = "20261220-cuffcut";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -267,11 +267,24 @@
       if (chainBPHelmRimCut()) return "helmet-nochain";
       return "helmet";
     }
+    // Cloth chests (all tiers, male and female) and padded common / masterwork chests
+    // (male and female): the approved cuff cut trims each sleeve back to the natural
+    // curved cuff hem. With the matching gloves of the same chest, the original chest
+    // stays so the sleeve and glove meet seamlessly. Bare hands or any other gloves
+    // use the cuff-cut chest. Image and occluder both switch stems.
+    const CUFF_CUT_CHESTS = [
+      "cloth:common", "cloth:green", "cloth:blue", "cloth:purple", "cloth:masterwork",
+      "padded:common", "padded:masterwork",
+    ];
+    function chestCuffCut() {
+      return CUFF_CUT_CHESTS.includes(pick.chest) && pick.gloves !== pick.chest;
+    }
+    function chestStem() { return chestCuffCut() ? "chest-cuffcut" : "chest"; }
 
     function layerSrc(slot) {
       const val = pick[slot];
       if (!val) return "";
-      const stem = (slot === "pants") ? pantsImgStem() : (slot === "helmet") ? helmetStem() : slot;
+      const stem = (slot === "pants") ? pantsImgStem() : (slot === "helmet") ? helmetStem() : (slot === "chest") ? chestStem() : slot;
       return v(layerDir(val) + gender + "-" + stem + ".png");
     }
 
@@ -412,7 +425,7 @@
       const occl = [];
       for (const s of SLOTS) {
         if (pick[s]) {
-          const stem = (s === "pants") ? pantsStem() : (s === "helmet") ? helmetStem() : s;
+          const stem = (s === "pants") ? pantsStem() : (s === "helmet") ? helmetStem() : (s === "chest") ? chestStem() : s;
           occl.push(v(layerDir(pick[s]) + g + "-" + stem + "-occl.png"));
         }
       }
