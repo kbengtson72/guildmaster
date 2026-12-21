@@ -125,6 +125,7 @@
         <img id="layer-boots" alt="">
         <img id="layer-waistfill" alt="">
         <img id="layer-chest" alt="">
+        <img id="layer-hand-over" alt="">
         <img id="layer-gloves" alt="">
         <img id="layer-hair" alt="">
         <img id="layer-helmet" alt="">
@@ -212,7 +213,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261220-revertcuffcut";
+    const LAYER_V = "20261220-malecommonhandover";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -266,6 +267,14 @@
       if (plateHelmNeckCut()) return "helmet-nonplate";
       if (chainBPHelmRimCut()) return "helmet-nochain";
       return "helmet";
+    }
+    // Bare hands over the sleeve: for these chests (gender:chest), when no gloves are
+    // worn, the bare wrist/hand is drawn over the original full sleeve, cut to sit
+    // under the outer cuff hem. The chest image and occluder stay the originals.
+    const BARE_HAND_OVER_CHESTS = new Set(["male:cloth:common"]);
+    function bareHandOverSrc() {
+      if (pick.gloves || !pick.chest || !BARE_HAND_OVER_CHESTS.has(gender + ":" + pick.chest)) return "";
+      return v(layerDir(pick.chest) + gender + "-chest-barehand-over.png");
     }
 
     function layerSrc(slot) {
@@ -399,6 +408,7 @@
       const g0 = ++gen;
       const g = gender;
       for (const slot of SLOTS) show("layer-" + slot, layerSrc(slot));
+      show("layer-hand-over", bareHandOverSrc());
       const shin = shinSeam(g);
       const clipCss = shin.clipY ? insetRows(0, shin.clipY) : "";
       $("layer-pants").style.clipPath = clipCss;
