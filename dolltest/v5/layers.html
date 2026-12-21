@@ -216,7 +216,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261221-rags";
+    const LAYER_V = "20261221-ragsbare";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -251,6 +251,10 @@
       return gender === "female" && pick.pants === "padded:common" && pick.chest === "padded:common";
     }
     function pantsImgStem() { return paddedMatching() ? "pants-matching" : pantsStem(); }
+    // Dec 21 2026: bare-chest Rags pants. With Rags pants and no chest, use the Art render that
+    // shows the gathered waistband and rope belt (rags/layers/<gender>-pants-bare*.png).
+    // With any chest equipped, the regular Rags pants (waist hidden under the tunic) stay.
+    function ragsBarePants() { return pick.pants === "rags" && !pick.chest; }
     // Plate helmet over a chest that is not plate: use the cut version with the neck guard
     // (gorget / mail aventail) removed, so the helmet sits on the neck above that chest.
     // Plate chest or no chest keeps the full helmet. Image and occluder both switch stems;
@@ -291,7 +295,7 @@
     function layerSrc(slot) {
       const val = pick[slot];
       if (!val) return "";
-      const stem = (slot === "pants") ? pantsImgStem() : (slot === "helmet") ? helmetStem() : slot;
+      const stem = (slot === "pants") ? (ragsBarePants() ? "pants-bare" : pantsImgStem()) : (slot === "helmet") ? helmetStem() : slot;
       return v(layerDir(val) + gender + "-" + stem + ".png");
     }
 
@@ -435,7 +439,7 @@
       const occl = [];
       for (const s of SLOTS) {
         if (pick[s]) {
-          const stem = (s === "pants") ? pantsStem() : (s === "helmet") ? helmetStem() : s;
+          const stem = (s === "pants") ? (ragsBarePants() ? "pants-bare" : pantsStem()) : (s === "helmet") ? helmetStem() : s;
           occl.push(v(layerDir(pick[s]) + g + "-" + stem + "-occl.png"));
         }
       }
