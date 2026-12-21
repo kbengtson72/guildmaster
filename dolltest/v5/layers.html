@@ -213,7 +213,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261221-maleleathersleeves";
+    const LAYER_V = "20261221-maleleathersleeves2";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -273,12 +273,15 @@
     // under the outer cuff hem. The chest image and occluder stay the originals.
     const BARE_HAND_OVER_CHESTS = new Set(["male:cloth:common", "male:cloth:masterwork", "male:cloth:green", "male:cloth:blue", "male:cloth:purple", "female:cloth:common", "male:leather:masterwork", "male:leather:green", "male:leather:blue", "male:leather:purple"]);
     const BARE_HAND_OCCL_CHESTS = new Set(["male:cloth:green", "male:cloth:blue", "male:cloth:purple", "female:cloth:common"]);
+    // Leather picks are stored as the bare tier ("masterwork"), other armor as "armor:tier";
+    // normalize so keys always read gender:armor:tier.
+    const bareHandChestKey = () => gender + ":" + armorOf(pick.chest) + ":" + tierOf(pick.chest);
     function bareHandOverSrc() {
-      if (pick.gloves || !pick.chest || !BARE_HAND_OVER_CHESTS.has(gender + ":" + pick.chest)) return "";
+      if (pick.gloves || !pick.chest || !BARE_HAND_OVER_CHESTS.has(bareHandChestKey())) return "";
       return v(layerDir(pick.chest) + gender + "-chest-barehand-over.png");
     }
     function bareHandOcclSrc() {
-      if (pick.gloves || !pick.chest || !BARE_HAND_OCCL_CHESTS.has(gender + ":" + pick.chest)) return "";
+      if (pick.gloves || !pick.chest || !BARE_HAND_OCCL_CHESTS.has(bareHandChestKey())) return "";
       return v(layerDir(pick.chest) + gender + "-chest-barehand-occl.png");
     }
 
