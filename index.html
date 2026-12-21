@@ -1616,6 +1616,16 @@ const ARMORS = [];
   });
   WEAPONS.concat(ARMORS).forEach(x=>GEAR_IDX.set(x.id, x));
 })();
+/* Dec 21 2026: starter Rags. Zero-stat clothing (DEF 0, cost 0) shown in any empty Chest, Legs or Feet
+   slot, so nobody goes bare there. Kept in GEAR_IDX so names resolve, but NOT in ARMORS, so Rags never
+   turn up in loot, shops, hire pools or visitor gear. The Gray Cloth Tunic (STARTER_ARMOR) is unchanged. */
+const RAGS = {
+  chest:{id:"a_chest_rags", kind:"armor", slot:"chest", wt:"light", mat:"rags", r:"junk", def:0, cost:0, n:"Rags Tunic", rags:true},
+  legs:{id:"a_legs_rags", kind:"armor", slot:"legs", wt:"light", mat:"rags", r:"junk", def:0, cost:0, n:"Rags Pants", rags:true},
+  feet:{id:"a_feet_rags", kind:"armor", slot:"feet", wt:"light", mat:"rags", r:"junk", def:0, cost:0, n:"Rags Wraps", rags:true}
+};
+Object.keys(RAGS).forEach(k=>GEAR_IDX.set(RAGS[k].id, RAGS[k]));
+function isRagsId(id){ return !!id && Object.keys(RAGS).some(k=>RAGS[k].id===id); }
 const BARE_HANDS = {id:"bare", n:"Bare hands", kind:"weapon", t:"bare", dmg:"", hands:1, atk:1, def:0, r:"junk", cost:0};
 /* ---- legacy id -> new id (old saves, old shop copies, old quest/event references) ---- */
 const LEGACY_GEAR_IDS = new Set(LEGACY_WEAPONS.concat(LEGACY_ARMORS).map(x=>x.id));
@@ -3688,7 +3698,7 @@ function setSlot(p, kind, id){
 }
 function isBaseSlot(p, kind, it){
   if(kind==="weapon") { const id = slotOf(p, kind, it); return !id || id===STARTER_WEAPON || id===starterWeaponFor(p); }
-  if(kind==="armor") { const id = slotOf(p, kind, it); return !id || id===STARTER_ARMOR; }
+  if(kind==="armor") { const id = slotOf(p, kind, it); return !id || id===STARTER_ARMOR || isRagsId(id); }
   if(kind==="kit") return !p.kit;
   return !p.food;
 }
@@ -8895,7 +8905,7 @@ function fixTwoHand(p){
 }
 /* put a gear id away; if the racks are full it waits in pending loot so nothing is ever lost */
 function safeStash(kind, id){
-  if(!id) return;
+  if(!id || isRagsId(id)) return;
   if(stashPush(kind, id)) return;
   const it = catalog(kind, id);
   if(!it) return;
@@ -9014,6 +9024,9 @@ function ensureSlots(p){
   if(p.slots.arms!==undefined) delete p.slots.arms;
   if(p.slots.cloak!==undefined) delete p.slots.cloak;
   if(p.armor && !p.slots.chest){ const a = catalog("armor", p.armor); if(a && armorSlotOf(a)==="chest") p.slots.chest = a.id; }
+  // Rags are never really worn: an empty chest/legs/feet slot simply shows them
+  ["chest","legs","feet"].forEach(s=>{ if(isRagsId(p.slots[s])) p.slots[s] = null; });
+  if(isRagsId(p.armor)) p.armor = null;
 }
 function wornArmor(p){
   ensureSlots(p);
@@ -9079,6 +9092,7 @@ function vaultFull(){ return (S.vault||[]).length >= vaultCap(); }
 function stashPush(kind, id){
   const it = catalog(kind, id);
   if(!it) return false;
+  if(it.rags) return true;   // starter Rags are never kept in the Armory
   if(!S.vault) S.vault = [];
   if(S.vault.length >= vaultCap()) return false;
   if(kind==="weapon" || kind==="armor"){ S.vault.push(gearCopy(it, {uid:uid()})); return true; }
@@ -12163,6 +12177,7 @@ function unequip(pid, slot){
   else if(slot==="kit" && p.kit){ it = catalog("kit", p.kit); clear = ()=>{ p.kit = null; p.kitUsed = false; p.kitSkip = false; }; }
   else if(p.slots && p.slots[slot]){ it = catalog("armor", p.slots[slot]); clear = ()=>{ p.slots[slot] = null; if(slot==="chest") p.armor = null; }; }
   if(!it) return toast("Nothing there.");
+  if(it.rags) return toast("Rags stay on until something better goes there.");
   const kind = slot==="food" ? "food" : slot==="kit" ? "kit" : (slot==="weapon"||slot==="offhand") ? "weapon" : "armor";
   if(!S.vault) S.vault = [];
   if(S.vault.length >= vaultCap()) return armoryFullChoice(pid, slot, it, clear);
@@ -12203,12 +12218,12 @@ function gearLine(p){
   const w = (p.weapon && catalog("weapon",p.weapon)) || BARE_HANDS;
   const f = foodOf(p);
   ensureSlots(p);
-  const slotBtns = ARMOR_SLOTS.map(s=>p.slots&&p.slots[s]?`<button class="ghost" data-off="${s}" style="margin:2px">${SLOT_LABEL[s].toLowerCase()}</button>`:"").join("");
+  const slotBtns = ARMOR_SLOTS.map(s=>p.slots&&p.slots[s]&&!isRagsId(p.slots[s])?`<button class="ghost" data-off="${s}" style="margin:2px">${SLOT_LABEL[s].toLowerCase()}</button>`:"").join("");
   const wAb = p.weapon ? abilityText(w) : "";
   return `<p><b>Weapon</b> ${p.weapon?itemNameHtml(w)+" — +"+w.atk+" ATK"+(wAb?`<br><span class="tiny">✦ ${wAb}</span>`:""):"empty"} ${p.weapon?`<button class="ghost" data-off="weapon">to armory</button>`:""}</p>
     <p><b>Offhand</b> ${p.offhand?itemNameHtml(catalog("weapon", p.offhand))+offStatText(p):"empty"} ${p.offhand?`<button class="ghost" data-off="offhand">to armory</button>`:""}</p>
     <p><b>Armor</b> +${wornArmor(p).reduce((n,x)=>n+(x.def||0),0)} DEF ${slotBtns}</p>
-    <p class="tiny">${ARMOR_SLOTS.map(s=>{ const it=catalog("armor",(p.slots||{})[s]); return SLOT_LABEL[s]+": "+(it?itemNameHtml(it)+" +"+it.def:"empty"); }).join("<br>")}</p>
+    <p class="tiny">${ARMOR_SLOTS.map(s=>{ const it=catalog("armor",(p.slots||{})[s]); return SLOT_LABEL[s]+": "+(it&&!it.rags?itemNameHtml(it)+" +"+it.def:(RAGS[s]?itemNameHtml(RAGS[s])+" +0":"empty")); }).join("<br>")}</p>
     <p><b>Food</b> ${f?foodBlurb(f)+(p.foodEaten?" · used, bonus waits":""):"empty slot"}</p>
     <p><b>Kit</b> ${kitOf(p)?(kitOf(p).icon||"")+" "+kitOf(p).n+" · "+(kitBits(kitOf(p))||kitOf(p).desc||"")+" · used only if you say so when they leave":"empty slot"}</p>
     ${f?`<p class="tiny">${f.desc||""}${p.foodEaten?" Heal already applied. Power / gold / XP still hit the next job.":""}</p>`:""}
@@ -12680,6 +12695,7 @@ function helpPage(id){
 }
 
 const PATCH_LOG = [
+  {d:"2026-12-21", t:"Starter Rags: any empty Chest, Legs or Feet slot now shows zero-stat Rags (Rags Tunic, Rags Pants, Rags Wraps; +0 DEF) instead of empty, including after taking gear off. Rags cannot be taken off, sold or kept in the Armory, and never turn up as loot or shop stock. The Gray Cloth Tunic starter is unchanged."},
   {d:"2026-12-06", t:"Cloaks are gone. Armor now has five slots: Head, Chest, Hands, Legs, Feet. Any cloak you owned, wore or had in a shop or loot list is removed when you open the game. Every other piece keeps its defense."},
   {d:"2026-11-30", t:"Full Plate armor is gone. Plate is now the heaviest armor. Any Full Plate you owned became the Plate of the same colour and slot."},
   {d:"2026-11-20", t:"👤 Guilds: the living / cap count under This guild's roster is gone."},

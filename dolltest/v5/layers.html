@@ -171,20 +171,23 @@
     // keeps plain tier values in the link (chest=green); other types use chest=plate:green.
     const SLOTS = ["helmet", "chest", "gloves", "pants", "boots"];
     const SLOT_LABEL = { helmet: "Helmet", chest: "Chest", gloves: "Gloves", pants: "Pants", boots: "Boots" };
-    const ARMORS = ["cloth", "padded", "leather", "chain", "plate"];
-    const ARMOR_LABEL = { leather: "Leather", plate: "Plate", cloth: "Cloth", padded: "Padded", chain: "Chain" };
+    // Dec 21 2026: Rags, the zero-stat starter clothing (chest, pants, boots only; no helmet/gloves),
+    // lives in rags/layers/ with no tier folder and is stored in the link as "rags".
+    const ARMORS = ["rags", "cloth", "padded", "leather", "chain", "plate"];
+    const ARMOR_LABEL = { rags: "Rags", leather: "Leather", plate: "Plate", cloth: "Cloth", padded: "Padded", chain: "Chain" };
     const ARMOR_SLOTS = {
+      rags: ["chest", "pants", "boots"],
       leather: SLOTS,
       cloth: SLOTS,
       padded: SLOTS,
       chain: SLOTS,
       plate: SLOTS,
     };
-    const armorOf = (val) => !val ? "" : (val.indexOf(":") >= 0 ? val.split(":")[0] : "leather");
-    const tierOf = (val) => !val ? "" : (val.indexOf(":") >= 0 ? val.split(":")[1] : val);
-    const mkPick = (armor, tier) => armor === "leather" ? tier : armor + ":" + tier;
+    const armorOf = (val) => !val ? "" : val === "rags" ? "rags" : (val.indexOf(":") >= 0 ? val.split(":")[0] : "leather");
+    const tierOf = (val) => !val ? "" : val === "rags" ? "common" : (val.indexOf(":") >= 0 ? val.split(":")[1] : val);
+    const mkPick = (armor, tier) => armor === "rags" ? "rags" : armor === "leather" ? tier : armor + ":" + tier;
     const isLeather = (slot) => armorOf(pick[slot]) === "leather";
-    const layerDir = (val) => armorOf(val) + "/" + tierOf(val) + "/layers/";
+    const layerDir = (val) => armorOf(val) === "rags" ? "rags/layers/" : armorOf(val) + "/" + tierOf(val) + "/layers/";
     let lastArmor = "leather";
     // Draw order is fixed in the HTML:
     //   base, liner, face, pants, boots-fill, boots, waist-fill, chest, gloves, hair, helmet.
@@ -213,7 +216,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261221-femaleleathersleeves";
+    const LAYER_V = "20261221-rags";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -363,8 +366,9 @@
     // Cross-type seams. Rows are in the 864x1152 art.
     // BOOTS_TOP: row where a boots piece starts (the cut line). HEM: row where a chest
     // ends / its pants start. Same cut for every type.
-    const TIER_IX = (val) => TIERS.indexOf(tierOf(val));
+    const TIER_IX = (val) => armorOf(val) === "rags" ? 0 : TIERS.indexOf(tierOf(val));
     const BOOTS_TOP = {
+      rags:    { male: [965], female: [991] },
       cloth:   { male: [1008, 1022, 1000, 997, 997], female: [1008, 1008, 1000, 982, 982] },
       padded:  { male: [1000, 985, 920, 920, 920], female: [1009, 996, 922, 922, 922] },
       chain:   { male: [915, 910, 880, 893, 880], female: [928, 920, 880, 893, 880] },
@@ -372,6 +376,7 @@
       leather: { male: [876, 885, 877, 903, 903], female: [915, 870, 874, 880, 880] },
     };
     const HEM = {
+      rags:   { male: [462], female: [502] },
       cloth:  { male: [495, 495, 495, 495, 495], female: [455, 520, 520, 505, 520] },
       padded: { male: [485, 485, 485, 485, 485], female: [470, 520, 530, 530, 530] },
       chain:  { male: [505, 505, 505, 505, 505], female: [495, 495, 495, 495, 495] },
@@ -485,6 +490,7 @@
       for (const s of SLOTS) {
         const t = p.get(s);
         if (t === "none") pick[s] = "";
+        else if (t === "rags" && ARMOR_SLOTS.rags.includes(s)) pick[s] = t;
         else if (t && TIERS.includes(tierOf(t)) && ARMORS.includes(armorOf(t)) && ARMOR_SLOTS[armorOf(t)].includes(s)) pick[s] = t;
       }
     }
@@ -495,7 +501,7 @@
       for (const s of SLOTS) {
         $("type-" + s).value = pick[s] ? armorOf(pick[s]) : "none";
         $("sel-" + s).value = pick[s] ? tierOf(pick[s]) : "common";
-        $("sel-" + s).disabled = !pick[s];
+        $("sel-" + s).disabled = !pick[s] || armorOf(pick[s]) === "rags";  // Rags has one look, no tiers
         const btn = $("lock-" + s);
         const on = !!locked[s];
         btn.classList.toggle("is-locked", on);
