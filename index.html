@@ -1626,6 +1626,11 @@ const RAGS = {
 };
 Object.keys(RAGS).forEach(k=>GEAR_IDX.set(RAGS[k].id, RAGS[k]));
 function isRagsId(id){ return !!id && Object.keys(RAGS).some(k=>RAGS[k].id===id); }
+/* short armor text for cards: every piece really worn, plus Rags for any empty Chest, Legs or Feet slot */
+function armorShownText(p){
+  ensureSlots(p);
+  return ARMOR_SLOTS.map(sl=>{ const it = catalog("armor", (p.slots||{})[sl]); return (it && !it.rags) ? itemNameHtml(it) : (RAGS[sl] ? itemNameHtml(RAGS[sl]) : ""); }).filter(Boolean).join(" · ");
+}
 const BARE_HANDS = {id:"bare", n:"Bare hands", kind:"weapon", t:"bare", dmg:"", hands:1, atk:1, def:0, r:"junk", cost:0};
 /* ---- legacy id -> new id (old saves, old shop copies, old quest/event references) ---- */
 const LEGACY_GEAR_IDS = new Set(LEGACY_WEAPONS.concat(LEGACY_ARMORS).map(x=>x.id));
@@ -2216,9 +2221,36 @@ function outfitStarter(p){
   p.foodEaten = false;
 }
 const STARTER_WEAPON = "w_club_gray", STARTER_ARMOR = "a_chest_cloth_gray";
+/* Dec 21 2026: the two new-hall starting characters start in Rags, with ONE roll for at most ONE bonus
+   armor piece. Percent chances (should add up to 100). Rarity keys: junk = Gray (Common),
+   common = White (Masterwork), uncommon = Green. Only outfitStartRoster (newGame) uses this;
+   Tap hires, road rescues and door visitors keep their own gear generation. */
+const STARTER_RAGS_ROLL = {green:2, masterwork:6, common:18, rags:74};
+function rollStarterBonusRarity(){
+  const R = STARTER_RAGS_ROLL;
+  let x = Math.random()*100;
+  if((x -= R.green) < 0) return "uncommon";
+  if((x -= R.masterwork) < 0) return "common";
+  if((x -= R.common) < 0) return "junk";
+  return null;
+}
+/* clears every armor slot (so Chest, Legs and Feet show Rags) and maybe puts on one bonus piece
+   in a random slot (Head, Chest, Hands, Legs or Feet) that the person can wear */
+function outfitRagsStart(p){
+  p.slots = {}; p.armor = null;
+  const r = rollStarterBonusRarity();
+  if(!r) return;
+  const slots = ARMOR_SLOTS.slice();
+  for(let i=slots.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); const t = slots[i]; slots[i] = slots[j]; slots[j] = t; }
+  for(let i=0;i<slots.length;i++){
+    const slot = slots[i];
+    const pool = ARMORS.filter(x=>x && !x.unique && !x.road && !x.legend && armorSlotOf(x)===slot && (x.r||"")===r && canWield(p, Object.assign({}, x, {kind:"armor"})));
+    if(pool.length){ wearArmor(p, pick(pool).id); return; }
+  }
+}
 // the free Gray weapon a person falls back to (a Mage cannot use a Club)
 function starterWeaponFor(p){ return p && p.cls==="Mage" ? "w_dagger_gray" : STARTER_WEAPON; }
-/* New-hall openers only: one random Gray (Common) weapon and one random Gray armor piece they can use. */
+/* New-hall openers only: one random Gray (Common) weapon they can use; armor is Rags plus the starter roll (outfitRagsStart). */
 function startRosterPool(kind, p){
   const list = kind==="weapon" ? WEAPONS : ARMORS;
   return list.filter(x=>{
@@ -2231,10 +2263,9 @@ function startRosterPool(kind, p){
 }
 function outfitStartRoster(p){
   const w = startRosterPool("weapon", p);
-  const a = startRosterPool("armor", p);
-  p.slots = {}; p.armor = null; p.offhand = null;
+  p.offhand = null;
   p.weapon = (w.length ? pick(w) : {id: starterWeaponFor(p)}).id;
-  wearArmor(p, (a.length ? pick(a) : {id:STARTER_ARMOR}).id);
+  outfitRagsStart(p);
   p.food = null;
   p.foodEaten = false;
   p.kit = null;
@@ -8593,7 +8624,7 @@ function seekPrice(p){
 function seekerLine(p){
   const g = faceGrade(p);
   const w = catalog("weapon", p.weapon) || {};
-  const a = catalog("armor", p.armor) || {};
+  ensureSlots(p);
   const f = foodOf(p);
   const tap = hireCost(p);
   const cost = seekPrice(p);
@@ -8601,7 +8632,7 @@ function seekerLine(p){
     <div class="row"><span class="who">${face(p)}<span>${nameHtml(p,"strong")}<span class="tiny">${p.cls} ${p.lv} · ${g} · PWR ${pwrOf(p)}</span>${mottoHtml(p)}</span></span></div>
     <p class="tiny">${roleLine(p)} · ${specLine(p)} · ${quirkLine(p)}</p>
     <p class="tiny">${traitText(p)}</p>
-    <p class="tiny">${itemNameHtml(w)} · ${itemNameHtml(a)}${f?" · "+itemNameHtml(f):""}</p>
+    <p class="tiny">${itemNameHtml(w)} · ${armorShownText(p)}${f?" · "+itemNameHtml(f):""}</p>
     <p class="tiny">Tap would ask ${gp(tap)}. Door price ${gp(cost)}.</p>
     ${livingRoster().length>=cap()
       ? `<button type="button" class="ghost" disabled style="width:100%;margin-top:6px">No bunk · ${p.name.split(" ")[0]}</button>`
@@ -11351,7 +11382,7 @@ function hallView(){
 
 function personLine(p){
   const w = itemNameHtml(catalog("weapon",p.weapon)||WEAPONS[0]);
-  const a = itemNameHtml(catalog("armor",p.armor)||ARMORS[0]);
+  const a = armorShownText(p);
   const c = CLASSES[p.cls];
   const ti = TRAIT_ICON[p.trait] || "";
   return `<div class="card cls-${c.tag}${p.hero?" hero":""}${isFlawedOnly(p)?" flawed":isElite(p)?" elite":isGifted(p)?" gifted":""}" data-person="${p.id}">
@@ -12695,6 +12726,7 @@ function helpPage(id){
 }
 
 const PATCH_LOG = [
+  {d:"2026-12-21", t:"Starting characters now begin in Rags instead of a free Gray armor piece. Each of the two new-hall starters gets one roll for at most one bonus armor piece: 18% Gray (Common), 6% White (Masterwork), 2% Green, otherwise pure Rags. Starting weapons, Tap hires and visitors are unchanged. Tavern hires and door visitors keep their normal gear, and the door visitor cards and the quit / restless cards now list that gear with Rags shown in any empty Chest, Legs or Feet slot."},
   {d:"2026-12-21", t:"Starter Rags: any empty Chest, Legs or Feet slot now shows zero-stat Rags (Rags Tunic, Rags Pants, Rags Wraps; +0 DEF) instead of empty, including after taking gear off. Rags cannot be taken off, sold or kept in the Armory, and never turn up as loot or shop stock. The Gray Cloth Tunic starter is unchanged."},
   {d:"2026-12-06", t:"Cloaks are gone. Armor now has five slots: Head, Chest, Hands, Legs, Feet. Any cloak you owned, wore or had in a shop or loot list is removed when you open the game. Every other piece keeps its defense."},
   {d:"2026-11-30", t:"Full Plate armor is gone. Plate is now the heaviest armor. Any Full Plate you owned became the Plate of the same colour and slot."},
