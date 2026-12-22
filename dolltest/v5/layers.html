@@ -216,7 +216,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261222-paddedcutv1";
+    const LAYER_V = "20261222-leathercutv1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -255,7 +255,19 @@
       if (!(PADDED_NOCOAT[gender] || []).includes(t)) return false;
       return !(pick.chest && armorOf(pick.chest) === "padded" && tierOf(pick.chest) === t);
     }
-    function pantsStem() { return (clothNocoat() || paddedNocoat()) ? "pants-nocoat" : "pants"; }
+    // Dec 22 2026: Leather tunic-skirt + pants-nocoat split (same pattern as CLOTH_NOCOAT / PADDED_NOCOAT).
+    // Male Leather tiers have their leather tunic skirts on chest, and use skirtless belted
+    // pants-nocoat whenever worn with no chest or a non-matching chest.
+    const LEATHER_NOCOAT = {
+      male: ["common", "masterwork", "green", "blue", "purple"],
+    };
+    function leatherNocoat() {
+      if (!pick.pants || armorOf(pick.pants) !== "leather") return false;
+      const t = tierOf(pick.pants);
+      if (!(LEATHER_NOCOAT[gender] || []).includes(t)) return false;
+      return !(pick.chest && armorOf(pick.chest) === "leather" && tierOf(pick.chest) === t);
+    }
+    function pantsStem() { return (clothNocoat() || paddedNocoat() || leatherNocoat()) ? "pants-nocoat" : "pants"; }
     // Female padded common: the pants layer has a low-rise natural waistband that leaves a
     // cut-looking band under the matching padded common jacket. With that matching chest,
     // use the earlier skirt-top pants (female-pants-matching.png). Occluders stay on the
@@ -435,8 +447,8 @@
     // own waist/belt rows (from its chest piece) across the small gap
     function waistFill(g) {
       if (!pick.chest || !pick.pants) return null;
-      // nocoat/noskirt cloth or padded legs: do not fill the waist from that tier's chest (that is the coat/tunic)
-      if (clothNocoat() || paddedNocoat()) return null;
+      // nocoat/noskirt cloth, padded or leather legs: do not fill the waist from that tier's chest (that is the coat/tunic)
+      if (clothNocoat() || paddedNocoat() || leatherNocoat()) return null;
       const ca = armorOf(pick.chest), pa = armorOf(pick.pants);
       if (pick.chest === pick.pants) return null;
       const hc = HEM[ca][g][TIER_IX(pick.chest)], hp = HEM[pa][g][TIER_IX(pick.pants)];
