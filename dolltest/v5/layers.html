@@ -216,7 +216,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261223-chainslitv1";
+    const LAYER_V = "20261223-paddedbarev1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -351,7 +351,16 @@
       if (!pick.gloves || armorOf(pick.gloves) !== "cloth") return false;
       return !pick.chest || pick.chest === "rags";
     }
-    function glovesStem() { return clothGlovesBare() ? "gloves-bare" : "gloves"; }
+    // Dec 23 2026: bare-arm Padded gloves, same rule as Cloth (repainted copies with a snug
+    // wrist cuff). Only gender:tier pairs already wired with <gender>-gloves-bare*.png are
+    // listed, so tiers not repainted yet keep the original Padded gloves (no missing image).
+    const PADDED_BARE_READY = new Set(["male:common", "male:masterwork", "male:green", "male:blue", "male:purple", "female:common", "female:masterwork", "female:green", "female:blue", "female:purple"]);
+    function paddedGlovesBare() {
+      if (!pick.gloves || armorOf(pick.gloves) !== "padded") return false;
+      if (!PADDED_BARE_READY.has(gender + ":" + tierOf(pick.gloves))) return false;
+      return !pick.chest || pick.chest === "rags";
+    }
+    function glovesStem() { return (clothGlovesBare() || paddedGlovesBare()) ? "gloves-bare" : "gloves"; }
 
     function layerSrc(slot) {
       const val = pick[slot];
