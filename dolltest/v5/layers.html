@@ -305,13 +305,15 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261229-extrasbelow1";
+    const LAYER_V = "20261229-hairhat2";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
     const $ = (id) => document.getElementById(id);
     const pad = (n) => String(n).padStart(2, "0");
     const FACE_OCCL_HELMETS = ["cloth:blue", "cloth:green", "cloth:purple"];
+    // Dec 29 2026: open hats that let the chosen hairstyle show below the brim (gender:helmet).
+    const HAIR_UNDER_HATS = ["male:cloth:purple"];
     const v = (p) => p + "?v=" + LAYER_V;
 
     // Dec 7 2026: Kevin asked for one exception to the no-combo-logic rule (t931u, t938u).
@@ -413,6 +415,9 @@
     function helmetStem() {
       if (plateHelmNeckCut()) return "helmet-nonplate";
       if (chainBPHelmRimCut()) return "helmet-nochain";
+      // open hats that show hair: a copy of the hat with the painted scalp/skin strip
+      // under the brim removed, so the chosen hair shows through there
+      if (face && hair && HAIR_UNDER_HATS.includes(gender + ":" + pick.helmet)) return "helmet-hairhat";
       return "helmet";
     }
     // Bare hands over the sleeve: for these chests (gender:chest), when no gloves are
@@ -694,8 +699,15 @@
           setPunched("layer-face", fsrc, fmasks, g0);
         }
         else show("layer-face", fsrc);
-        // every helmet (leather included) is one cut piece: no hair inside the headgear
-        show("layer-hair", !hair || pick.helmet ? "" : v(H + g + "/hair-" + pad(hair) + ".png"));
+        // every helmet (leather included) is one cut piece: no hair inside the headgear,
+        // except open hats listed in HAIR_UNDER_HATS: hair is drawn under the hat and
+        // punched by the hat's hair mask (removes hair above the hat's lower edge in
+        // each column), so hair shows at the temples / below the brim only.
+        if (!hair) show("layer-hair", "");
+        else if (!pick.helmet) show("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"));
+        else if (HAIR_UNDER_HATS.includes(g + ":" + pick.helmet))
+          setPunched("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"), [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask.png")], g0);
+        else show("layer-hair", "");
       } else {
         const useNohair = !!pick.helmet && g === "female";
         setPunched("layer-base", v("base-" + g + (useNohair ? "-nohair" : "") + ".png"), occl, g0);
