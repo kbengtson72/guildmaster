@@ -75,6 +75,53 @@
       .stage-randoms { margin-top: 6px; gap: 6px; }
       .stage-randoms button { min-height: 44px !important; font-size: 0.9rem !important; padding: 10px 8px !important; }
     }
+    /* View buttons: zoom/pan the layer stack to inspect areas. Overlaid in the empty
+       left strip of the stage, so the figure and page layout do not move. */
+    .stack {
+      position: absolute;
+      inset: 0;
+      transform-origin: 0 0;
+      transition: transform 0.22s ease;
+    }
+    .views {
+      position: absolute;
+      left: 2px;
+      top: 2px;
+      bottom: 2px;
+      width: 39px;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      pointer-events: none;
+    }
+    .views button {
+      pointer-events: auto;
+      flex: 0 1 40px;
+      min-height: 0 !important;
+      width: 100%;
+      padding: 0 1px !important;
+      border-radius: 7px;
+      background: rgba(18, 18, 20, 0.72);
+      color: #fff;
+      font-size: 10px !important;
+      font-weight: 600;
+      line-height: 1.05;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .views button.active { background: rgba(212, 165, 116, 0.95); color: #1a120a; }
+    @media (min-width: 701px) {
+      .views { left: 6px; width: 64px; gap: 6px; }
+      .views button { flex-basis: 40px; font-size: 13px !important; border-radius: 9px; }
+    }
     /* Slot lock: 44px tap target for iOS Home Screen. Gold padlock = locked. */
     .slot { flex-wrap: wrap; }
     .slot .label { flex: 1 1 auto; }
@@ -117,6 +164,7 @@
   <div class="layout">
     <div class="stage-wrap">
       <div class="stage" id="stage" aria-label="Paper doll preview">
+        <div class="stack" id="stack">
         <img id="layer-base" alt="">
         <img id="layer-liner" alt="">
         <img id="layer-face" alt="">
@@ -129,6 +177,17 @@
         <img id="layer-gloves" alt="">
         <img id="layer-hair" alt="">
         <img id="layer-helmet" alt="">
+        </div>
+        <div class="views" id="views" role="group" aria-label="View">
+          <button type="button" data-view="full" class="active" aria-pressed="true"><span>Full</span><span>Body</span></button>
+          <button type="button" data-view="head" aria-pressed="false">Head</button>
+          <button type="button" data-view="rarm" aria-pressed="false">R Arm</button>
+          <button type="button" data-view="larm" aria-pressed="false">L Arm</button>
+          <button type="button" data-view="chest" aria-pressed="false">Chest</button>
+          <button type="button" data-view="waist" aria-pressed="false">Waist</button>
+          <button type="button" data-view="rboot" aria-pressed="false">R Boot</button>
+          <button type="button" data-view="lboot" aria-pressed="false">L Boot</button>
+        </div>
       </div>
       <div class="randoms stage-randoms">
         <button type="button" id="btn-random-male">Random Male</button>
@@ -216,7 +275,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261229-hateven1";
+    const LAYER_V = "20261229-zoomviews1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -511,6 +570,61 @@
       return null;
     }
 
+    // Dec 29 2026: view buttons (Full Body, Head, R/L Arm, Chest, Waist, R/L Boot).
+    // Rects are [x0, y0, x1, y1] in the 864x1152 layer art, measured from the base
+    // bodies plus the widest armor pieces. R/L are the character's own sides, so
+    // R Arm / R Boot are on the viewer's left. Zoomed views fit the rect into the
+    // stage area to the right of the button column so the buttons never hide it.
+    const VIEW_RECTS = {
+      male: {
+        head:  [215, 0, 650, 395],
+        rarm:  [180, 380, 345, 725],
+        larm:  [519, 380, 684, 725],
+        chest: [215, 170, 650, 575],
+        waist: [245, 395, 620, 640],
+        rboot: [235, 800, 440, 1152],
+        lboot: [424, 800, 629, 1152],
+      },
+      female: {
+        head:  [240, 0, 625, 395],
+        rarm:  [200, 390, 360, 725],
+        larm:  [504, 390, 664, 725],
+        chest: [230, 165, 635, 575],
+        waist: [240, 390, 625, 640],
+        rboot: [245, 800, 445, 1152],
+        lboot: [419, 800, 619, 1152],
+      },
+    };
+    let view = "full";
+    function applyView() {
+      const stack = $("stack");
+      const stage = $("stage");
+      for (const b of document.querySelectorAll("#views button")) {
+        const on = b.dataset.view === view;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      const rect = view === "full" ? null : (VIEW_RECTS[gender] || VIEW_RECTS.male)[view];
+      if (!rect) { stack.style.transform = ""; return; }
+      const W = stage.clientWidth, Hs = stage.clientHeight;
+      if (!W || !Hs) return;
+      const vr = $("views").getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      const inset = Math.min(W * 0.6, Math.max(0, vr.right - sr.left) + 4);
+      const pad = 4;
+      const aw = W - inset - pad, ah = Hs - 2 * pad;
+      const [x0, y0, x1, y1] = rect;
+      const s = Math.min(aw / ((x1 - x0) / 864 * W), ah / ((y1 - y0) / 1152 * Hs));
+      const dw = s * (x1 - x0) / 864 * W, dh = s * (y1 - y0) / 1152 * Hs;
+      const left = inset + (aw - dw) / 2, top = pad + (ah - dh) / 2;
+      const tx = left - s * x0 / 864 * W, ty = top - s * y0 / 1152 * Hs;
+      stack.style.transform = "translate(" + tx.toFixed(2) + "px, " + ty.toFixed(2) + "px) scale(" + s.toFixed(4) + ")";
+    }
+    function setView(next) {
+      view = next;
+      applyView();
+    }
+
     function render() {
       const g0 = ++gen;
       const g = gender;
@@ -560,6 +674,7 @@
         show("layer-hair", "");
       }
       writeHash();
+      applyView();   // keep the chosen view when gear, gender, face or hair changes
     }
 
     function writeHash() {
@@ -781,6 +896,8 @@
         hair = val === "none" ? 0 : +val;
         render();
       });
+      for (const b of document.querySelectorAll("#views button")) b.addEventListener("click", () => setView(b.dataset.view));
+      window.addEventListener("resize", applyView);
       $("btn-random-male").addEventListener("click", () => randomize("male"));
       $("btn-random-female").addEventListener("click", () => randomize("female"));
       $("btn-male").addEventListener("click", () => setGender("male"));
