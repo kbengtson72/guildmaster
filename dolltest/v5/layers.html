@@ -199,6 +199,7 @@
         <h1>Armor paper doll</h1>
         <div class="sub">Mix and match armor: every slot picks its own armor type and tier. Face and hair use the new head layers (Face "Original" shows the old baked head). Your picks are saved in the link. Tap a padlock to keep that slot when you hit Random; locks stay on this device.</div>
       </div>
+      <div id="slots"></div>
       <div class="row">
         <span class="label">Body</span>
         <button type="button" id="btn-male" class="active">Male</button>
@@ -218,7 +219,6 @@
         <span class="label" style="min-width:auto">Hair</span>
         <select id="sel-hair"></select>
       </div>
-      <div id="slots"></div>
     </div>
   </div>
   <script>
@@ -275,7 +275,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261229-zoomviews3";
+    const LAYER_V = "20261229-controlsswap1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
