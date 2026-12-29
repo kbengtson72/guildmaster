@@ -275,7 +275,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261229-zoomviews1";
+    const LAYER_V = "20261229-zoomviews2";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -577,7 +577,7 @@
     // stage area to the right of the button column so the buttons never hide it.
     const VIEW_RECTS = {
       male: {
-        head:  [215, 0, 650, 395],
+        head:  [300, 30, 565, 330],
         rarm:  [180, 380, 345, 725],
         larm:  [519, 380, 684, 725],
         chest: [215, 170, 650, 575],
@@ -586,7 +586,7 @@
         lboot: [424, 800, 629, 1152],
       },
       female: {
-        head:  [240, 0, 625, 395],
+        head:  [315, 30, 550, 330],
         rarm:  [200, 390, 360, 725],
         larm:  [504, 390, 664, 725],
         chest: [230, 165, 635, 575],
