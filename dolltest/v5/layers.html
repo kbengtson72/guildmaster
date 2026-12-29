@@ -199,6 +199,7 @@
         <div class="stack" id="stack">
         <img id="layer-base" alt="">
         <img id="layer-liner" alt="">
+        <img id="layer-hair-back" alt="" style="display:none">
         <img id="layer-face" alt="">
         <img id="layer-pants" alt="">
         <img id="layer-bootsfill" alt="">
@@ -305,7 +306,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261229-hairhat2";
+    const LAYER_V = "20261229-hair09v1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -313,7 +314,11 @@
     const pad = (n) => String(n).padStart(2, "0");
     const FACE_OCCL_HELMETS = ["cloth:blue", "cloth:green", "cloth:purple"];
     // Dec 29 2026: open hats that let the chosen hairstyle show below the brim (gender:helmet).
-    const HAIR_UNDER_HATS = ["male:cloth:purple"];
+    // per hat + hairstyle trims (approved one at a time): <g>-helmet-hairhat-hairmask-hNN.png
+    const HAIR_TRIMS = ["male:cloth:common:7", "male:cloth:common:8", "male:cloth:common:10", "male:cloth:common:9", "male:cloth:masterwork:7", "male:cloth:masterwork:8", "male:cloth:masterwork:10", "male:cloth:masterwork:9"];
+    const HAT_PER_HAIR = ["male:cloth:masterwork:7", "male:cloth:masterwork:10", "male:cloth:masterwork:9"];
+    const HAIR_UNDER_HATS = new Set(["male:cloth:common","male:cloth:masterwork","male:cloth:purple"]);
+    const hairHelmetKey = (g) => g + ":" + armorOf(pick.helmet) + ":" + tierOf(pick.helmet);
     const v = (p) => p + "?v=" + LAYER_V;
 
     // Dec 7 2026: Kevin asked for one exception to the no-combo-logic rule (t931u, t938u).
@@ -417,7 +422,11 @@
       if (chainBPHelmRimCut()) return "helmet-nochain";
       // open hats that show hair: a copy of the hat with the painted scalp/skin strip
       // under the brim removed, so the chosen hair shows through there
-      if (face && hair && HAIR_UNDER_HATS.includes(gender + ":" + pick.helmet)) return "helmet-hairhat";
+      if (face && hair && HAIR_UNDER_HATS.has(hairHelmetKey(gender))) {
+        // some long styles get their own hat cut (e.g. hat trimmed behind the ear so the hair reaches it)
+        if (HAT_PER_HAIR.includes(hairHelmetKey(gender) + ":" + hair)) return "helmet-hairhat-h" + pad(hair);
+        return "helmet-hairhat";
+      }
       return "helmet";
     }
     // Bare hands over the sleeve: for these chests (gender:chest), when no gloves are
@@ -703,12 +712,28 @@
         // except open hats listed in HAIR_UNDER_HATS: hair is drawn under the hat and
         // punched by the hat's hair mask (removes hair above the hat's lower edge in
         // each column), so hair shows at the temples / below the brim only.
-        if (!hair) show("layer-hair", "");
+        show("layer-hair-back", "");
+        const connectedHair = g === "male" && hair === 9 && (!pick.helmet || HAIR_UNDER_HATS.has(hairHelmetKey(g)));
+        if (connectedHair) { /* Set below, with the behind-ear connections separated. */ }
+        else if (!hair) show("layer-hair", "");
         else if (!pick.helmet) show("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"));
-        else if (HAIR_UNDER_HATS.includes(g + ":" + pick.helmet))
-          setPunched("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"), [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask.png")], g0);
+        else if (HAIR_UNDER_HATS.has(hairHelmetKey(g)))
+          setPunched("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"), [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask" + (HAIR_TRIMS.includes(g + ":" + pick.helmet + ":" + hair) ? "-h" + pad(hair) : "") + ".png")], g0);
         else show("layer-hair", "");
+        // Male hair 9 is one connected layer. Draw its ear connections behind
+        // the face so the ears remain visible, including with open hats.
+        if (connectedHair) {
+          const hairSrc = v(H + "male/hair-09.png");
+          const hairMasks = pick.helmet
+            ? [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask" +
+                (HAIR_TRIMS.includes(g + ":" + pick.helmet + ":" + hair) ? "-h" + pad(hair) : "") + ".png")]
+            : [];
+          setPunched("layer-hair", hairSrc, [v(H + "male/hair-09-behind-mask.png"), ...hairMasks], g0);
+          if (hairMasks.length) setPunched("layer-hair-back", v(H + "male/hair-09-back.png"), hairMasks, g0);
+          else show("layer-hair-back", v(H + "male/hair-09-back.png"));
+        }
       } else {
+        show("layer-hair-back", "");
         const useNohair = !!pick.helmet && g === "female";
         setPunched("layer-base", v("base-" + g + (useNohair ? "-nohair" : "") + ".png"), occl, g0);
         show("layer-liner", "");

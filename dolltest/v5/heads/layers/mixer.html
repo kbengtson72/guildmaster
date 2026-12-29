@@ -34,7 +34,7 @@
 <div class="layout">
   <div class="stage-wrap">
     <div class="stage zoom" id="stage"><div class="inner">
-      <img id="body" alt=""><img id="face" alt=""><img id="hair" alt="">
+      <img id="body" alt=""><img id="hair-back" alt="" style="display:none"><img id="face" alt=""><img id="hair" alt="">
     </div></div>
     <div id="label"></div>
   </div>
@@ -65,7 +65,25 @@ function chips(el, items, cur, pick) {
     b.onclick = () => pick(v); el.appendChild(b);
   }
 }
-function render() {
+  let hairRenderGen = 0;
+  async function renderConnectedHair(token) {
+    const load = src => new Promise((resolve, reject) => {
+      const im = new Image(); im.onload = () => resolve(im); im.onerror = reject; im.src = src;
+    });
+    const [hair, mask] = await Promise.all([
+      load("male/hair-09.png?v=20261229-hair09v1"),
+      load("male/hair-09-behind-mask.png?v=20261229-hair09v1")
+    ]);
+    if (token !== hairRenderGen) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = hair.naturalWidth; canvas.height = hair.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(hair, 0, 0);
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.drawImage(mask, 0, 0);
+    $("hair").src = canvas.toDataURL("image/png");
+  }
+  function render() {
   $("body").src = `body-${st.g}.png`;
   $("face").src = `${st.g}/face-${pad(st.f)}.png`;
   if (st.h) { $("hair").src = `${st.g}/hair-${pad(st.h)}.png`; $("hair").style.display = ""; }
@@ -74,7 +92,15 @@ function render() {
   const nums = Array.from({ length: N }, (_, i) => [i + 1, String(i + 1)]);
   chips($("faces"), nums, st.f, v => { st.f = v; render(); });
   chips($("hairs"), [[0, "None"], ...nums], st.h, v => { st.h = v; render(); });
-  $("label").textContent = `${st.g === "male" ? "Man" : "Woman"} · face ${st.f} · ${st.h ? "hair " + st.h : "no hair"}`;
+  $("hair-back").style.display = "none";
+    const hairToken = ++hairRenderGen;
+    if (st.g === "male" && st.h === 9) {
+      $("hair").removeAttribute("src");
+      $("hair-back").src = "male/hair-09-back.png?v=20261229-hair09v1";
+      $("hair-back").style.display = "";
+      renderConnectedHair(hairToken);
+    }
+    $("label").textContent = `${st.g === "male" ? "Man" : "Woman"} · face ${st.f} · ${st.h ? "hair " + st.h : "no hair"}`;
   location.replace("#" + [st.g, st.f, st.h].join("-"));
 }
 $("random").onclick = () => {
