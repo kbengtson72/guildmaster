@@ -48,6 +48,7 @@
       image-rendering: auto;
     }
     .controls { display: flex; flex-direction: column; gap: 10px; }
+    .extras { display: flex; flex-direction: column; gap: 10px; max-width: 980px; margin: 14px auto 0; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .label { min-width: 4.6rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
     button, select {
@@ -170,15 +171,22 @@
     }
     /* Phone: compact slot pickers so the figure viewer gets more width. */
     @media (max-width: 700px) {
-      .stage-wrap { flex: 0 0 60%; }
-      .controls { flex: 1 1 40%; gap: 4px !important; }
+      .stage-wrap { flex: 0 0 65%; }
+      .controls { flex: 1 1 35%; gap: 4px !important; }
+      .extras { margin-top: 10px !important; gap: 8px !important; }
+      .extras .label { font-size: 0.7rem !important; width: 100%; }
+      .extras .presets { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+      .extras .presets button { flex: 1 1 0; font-size: 0.85rem !important; min-height: 38px !important; padding: 6px 4px !important; }
+      .extras .face-hair { flex-wrap: nowrap; }
+      .extras .face-hair .label { width: auto; flex: 0 0 auto; }
+      .extras select { font-size: 0.9rem !important; min-height: 38px !important; flex: 1 1 0; }
       #slots { display: flex; flex-direction: column; gap: 4px; }
       .slot { gap: 2px !important; row-gap: 2px !important; }
       .slot .label { font-size: 0.6rem !important; line-height: 1; }
       .lock { flex: 0 0 30px; width: 30px !important; height: 26px !important; min-width: 30px !important; min-height: 26px !important; border-radius: 7px; border-width: 1.5px; }
       .lock svg { width: 15px; height: 15px; }
       .slot-picks { gap: 3px; }
-      .slot-picks select { font-size: 0.68rem !important; padding: 3px 14px 3px 5px !important; min-height: 28px !important; background-size: 4px 4px, 4px 4px !important; background-position: calc(100% - 9px) 12px, calc(100% - 5px) 12px !important; }
+      .slot-picks select { font-size: 0.68rem !important; padding: 3px 11px 3px 4px !important; min-height: 28px !important; background-size: 4px 4px, 4px 4px !important; background-position: calc(100% - 8px) 12px, calc(100% - 4px) 12px !important; }
       .controls .row button { font-size: 0.7rem !important; padding: 4px 6px !important; min-height: 28px !important; }
       #sel-face, #sel-hair { min-height: 28px !important; font-size: 0.7rem !important; }
     }
@@ -225,20 +233,22 @@
         <div class="sub">Mix and match armor: every slot picks its own armor type and tier. Face and hair use the new head layers (Face "Original" shows the old baked head). Your picks are saved in the link. Tap a padlock to keep that slot when you hit Random; locks stay on this device.</div>
       </div>
       <div id="slots"></div>
-      <div class="row">
-        <span class="label">Armor all</span>
-        <div class="presets" id="armor-presets"></div>
-      </div>
-      <div class="row">
-        <span class="label">Set all</span>
-        <div class="presets" id="presets"></div>
-      </div>
-      <div class="row">
-        <span class="label">Face</span>
-        <select id="sel-face"></select>
-        <span class="label" style="min-width:auto">Hair</span>
-        <select id="sel-hair"></select>
-      </div>
+    </div>
+  </div>
+  <div class="extras" id="extras">
+    <div class="row">
+      <span class="label">Armor all</span>
+      <div class="presets" id="armor-presets"></div>
+    </div>
+    <div class="row">
+      <span class="label">Set all</span>
+      <div class="presets" id="presets"></div>
+    </div>
+    <div class="row face-hair">
+      <span class="label">Face</span>
+      <select id="sel-face"></select>
+      <span class="label" style="min-width:auto">Hair</span>
+      <select id="sel-hair"></select>
     </div>
   </div>
   <script>
@@ -295,7 +305,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261229-compactslots1";
+    const LAYER_V = "20261229-extrasbelow1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
