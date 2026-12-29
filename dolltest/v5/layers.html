@@ -216,7 +216,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261227-glovethumbsv3";
+    const LAYER_V = "20261229-chainbarev1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -370,7 +370,17 @@
       if (!LEATHER_BARE_READY.has(gender + ":" + tierOf(pick.gloves))) return false;
       return !pick.chest || pick.chest === "rags";
     }
-    function glovesStem() { return (clothGlovesBare() || paddedGlovesBare() || leatherGlovesBare()) ? "gloves-bare" : "gloves"; }
+    // Dec 29 2026: bare-arm Chain Common gloves. The sleeved Chain Common gloves read as
+    // oversized mitts with a wide cuff on bare arms, so over bare arms (no chest, or the
+    // sleeveless Rags chest) use resized copies (<gender>-gloves-bare*.png). Other Chain
+    // tiers and Plate are gauntlets and keep their original art.
+    const CHAIN_BARE_READY = new Set(["male:common", "female:common"]);
+    function chainGlovesBare() {
+      if (!pick.gloves || armorOf(pick.gloves) !== "chain") return false;
+      if (!CHAIN_BARE_READY.has(gender + ":" + tierOf(pick.gloves))) return false;
+      return !pick.chest || pick.chest === "rags";
+    }
+    function glovesStem() { return (clothGlovesBare() || paddedGlovesBare() || leatherGlovesBare() || chainGlovesBare()) ? "gloves-bare" : "gloves"; }
 
     function layerSrc(slot) {
       const val = pick[slot];
