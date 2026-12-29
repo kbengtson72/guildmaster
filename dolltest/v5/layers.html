@@ -168,6 +168,20 @@
       .slot .label { width: auto !important; flex: 1 1 auto; }
       .slot-picks { gap: 4px; }
     }
+    /* Phone: compact slot pickers so the figure viewer gets more width. */
+    @media (max-width: 700px) {
+      .stage-wrap { flex: 0 0 60%; }
+      .controls { flex: 1 1 40%; gap: 4px !important; }
+      #slots { display: flex; flex-direction: column; gap: 4px; }
+      .slot { gap: 2px !important; row-gap: 2px !important; }
+      .slot .label { font-size: 0.6rem !important; line-height: 1; }
+      .lock { flex: 0 0 30px; width: 30px !important; height: 26px !important; min-width: 30px !important; min-height: 26px !important; border-radius: 7px; border-width: 1.5px; }
+      .lock svg { width: 15px; height: 15px; }
+      .slot-picks { gap: 3px; }
+      .slot-picks select { font-size: 0.68rem !important; padding: 3px 14px 3px 5px !important; min-height: 28px !important; background-size: 4px 4px, 4px 4px !important; background-position: calc(100% - 9px) 12px, calc(100% - 5px) 12px !important; }
+      .controls .row button { font-size: 0.7rem !important; padding: 4px 6px !important; min-height: 28px !important; }
+      #sel-face, #sel-hair { min-height: 28px !important; font-size: 0.7rem !important; }
+    }
   </style>
 </head>
 <body>
@@ -281,7 +295,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261229-genderswap1";
+    const LAYER_V = "20261229-compactslots1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
