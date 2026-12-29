@@ -83,6 +83,16 @@
       transform-origin: 0 0;
       transition: transform 0.22s ease;
     }
+    .gender-swap {
+      position: absolute; top: 6px; right: 6px; z-index: 6;
+      width: 34px; height: 34px; border-radius: 50%; padding: 0;
+      border: 1px solid rgba(255,255,255,0.25); background: rgba(20,20,22,0.72);
+      color: #fff; font-size: 26px; line-height: 1; font-weight: 900;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .gender-swap.male { color: #8ec5ff; border-color: #8ec5ff; }
+    .gender-swap.female { color: #ffa8d2; border-color: #ffa8d2; }
+    @media (min-width: 701px) { .gender-swap { width: 44px; height: 44px; font-size: 26px; top: 10px; right: 10px; } }
     .views {
       position: absolute;
       left: 2px;
@@ -178,6 +188,7 @@
         <img id="layer-hair" alt="">
         <img id="layer-helmet" alt="">
         </div>
+        <button type="button" class="gender-swap male" id="btn-gender" aria-label="Switch to female" title="Switch gender"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="14" r="6"/><path d="M14.5 9.5L20 4M15 4h5v5"/></svg></button>
         <div class="views" id="views" role="group" aria-label="View">
           <button type="button" data-view="full" class="active" aria-pressed="true"><span>Full</span><span>Body</span></button>
           <button type="button" data-view="head" aria-pressed="false">Head</button>
@@ -200,11 +211,6 @@
         <div class="sub">Mix and match armor: every slot picks its own armor type and tier. Face and hair use the new head layers (Face "Original" shows the old baked head). Your picks are saved in the link. Tap a padlock to keep that slot when you hit Random; locks stay on this device.</div>
       </div>
       <div id="slots"></div>
-      <div class="row">
-        <span class="label">Body</span>
-        <button type="button" id="btn-male" class="active">Male</button>
-        <button type="button" id="btn-female">Female</button>
-      </div>
       <div class="row">
         <span class="label">Armor all</span>
         <div class="presets" id="armor-presets"></div>
@@ -275,7 +281,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261229-controlsswap1";
+    const LAYER_V = "20261229-genderswap1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -704,9 +710,12 @@
       }
     }
 
+    const GENDER_SVG = { male: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="14" r="6"/><path d="M14.5 9.5L20 4M15 4h5v5"/></svg>', female: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="9" r="6"/><path d="M12 15v7M8.5 19h7"/></svg>' };
     function syncUI() {
-      $("btn-male").classList.toggle("active", gender === "male");
-      $("btn-female").classList.toggle("active", gender === "female");
+      const gb = $("btn-gender");
+      gb.innerHTML = gender === "male" ? GENDER_SVG.male : GENDER_SVG.female;
+      gb.className = "gender-swap " + gender;
+      gb.setAttribute("aria-label", gender === "male" ? "Switch to female" : "Switch to male");
       for (const s of SLOTS) {
         $("type-" + s).value = pick[s] ? armorOf(pick[s]) : "none";
         $("sel-" + s).value = pick[s] ? tierOf(pick[s]) : "common";
@@ -900,8 +909,7 @@
       window.addEventListener("resize", applyView);
       $("btn-random-male").addEventListener("click", () => randomize("male"));
       $("btn-random-female").addEventListener("click", () => randomize("female"));
-      $("btn-male").addEventListener("click", () => setGender("male"));
-      $("btn-female").addEventListener("click", () => setGender("female"));
+      $("btn-gender").addEventListener("click", () => setGender(gender === "male" ? "female" : "male"));
       window.addEventListener("hashchange", () => { readHash(); syncUI(); render(); });
     }
 
