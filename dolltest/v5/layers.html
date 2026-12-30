@@ -210,6 +210,7 @@
         <img id="layer-gloves" alt="">
         <img id="layer-hair" alt="">
         <img id="layer-helmet" alt="">
+        <img id="layer-hair-over" alt="" style="display:none">
         </div>
         <button type="button" class="gender-swap male" id="btn-gender" aria-label="Switch to female" title="Switch gender"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="14" r="6"/><path d="M14.5 9.5L20 4M15 4h5v5"/></svg></button>
         <div class="views" id="views" role="group" aria-label="View">
@@ -306,7 +307,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261229-purple1";
+    const LAYER_V = "20261230-fmw1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -315,10 +316,13 @@
     const FACE_OCCL_HELMETS = ["cloth:blue", "cloth:green", "cloth:purple"];
     // Dec 29 2026: open hats that let the chosen hairstyle show below the brim (gender:helmet).
     // per hat + hairstyle trims (approved one at a time): <g>-helmet-hairhat-hairmask-hNN.png
-    const HAIR_TRIMS = ["male:cloth:common:7", "male:cloth:common:8", "male:cloth:common:10", "male:cloth:common:9", "male:cloth:masterwork:8", "male:cloth:masterwork:9", "male:cloth:green:8", "male:cloth:green:9", "male:cloth:green:10", "male:cloth:blue:10"];
-    const HAT_PER_HAIR = ["male:cloth:masterwork:7", "male:cloth:masterwork:9"];
-    const HAIR_UNDER_HATS = new Set(["male:cloth:common","male:cloth:masterwork","male:cloth:green","male:cloth:blue","male:cloth:purple"]);
+    const HAIR_TRIMS = ["male:cloth:common:7", "male:cloth:common:8", "male:cloth:common:10", "male:cloth:common:9", "male:cloth:masterwork:8", "male:cloth:masterwork:9", "male:cloth:green:8", "male:cloth:green:9", "male:cloth:green:10", "male:cloth:blue:10", "female:cloth:masterwork:2", "female:cloth:masterwork:3", "female:cloth:masterwork:4", "female:cloth:masterwork:6", "female:cloth:masterwork:7", "female:cloth:masterwork:8", "female:cloth:masterwork:9", "female:cloth:masterwork:10"];
+    const HAT_PER_HAIR = ["male:cloth:masterwork:7", "male:cloth:masterwork:9", "female:cloth:masterwork:2", "female:cloth:masterwork:3", "female:cloth:masterwork:4", "female:cloth:masterwork:6", "female:cloth:masterwork:7", "female:cloth:masterwork:8", "female:cloth:masterwork:9", "female:cloth:masterwork:10"];
+    const HAIR_UNDER_HATS = new Set(["male:cloth:common","male:cloth:masterwork","male:cloth:green","male:cloth:blue","male:cloth:purple","female:cloth:masterwork"]);
     const hairHelmetKey = (g) => g + ":" + armorOf(pick.helmet) + ":" + tierOf(pick.helmet);
+    // Keep the full hat behind these hairstyles; selected curls overlap its lower edge.
+    const HAIR_OVER_HATS = ["female:cloth:masterwork:3", "female:cloth:masterwork:4", "female:cloth:masterwork:6", "female:cloth:masterwork:7", "female:cloth:masterwork:8", "female:cloth:masterwork:9", "female:cloth:masterwork:10"];
+    const hairOverHat = () => !!(face && hair && pick.helmet && hairUnder(gender, hair) && HAIR_OVER_HATS.includes(hairHelmetKey(gender) + ":" + hair));
     const HAIR_HIDDEN = ["male:cloth:blue:1"]; // combos Kevin wants kept as before (hair fully hidden)
     const hairUnder = (g, h) => HAIR_UNDER_HATS.has(hairHelmetKey(g)) && !HAIR_HIDDEN.includes(hairHelmetKey(g) + ":" + h);
     const v = (p) => p + "?v=" + LAYER_V;
@@ -490,7 +494,7 @@
     function layerSrc(slot) {
       const val = pick[slot];
       if (!val) return "";
-      const stem = (slot === "pants") ? (ragsBarePants() ? "pants-bare" : pantsImgStem()) : (slot === "helmet") ? helmetStem() : (slot === "gloves") ? glovesStem() : slot;
+      const stem = (slot === "pants") ? (ragsBarePants() ? "pants-bare" : pantsImgStem()) : (slot === "helmet") ? (hairOverHat() ? "helmet-hairhat" : helmetStem()) : (slot === "gloves") ? glovesStem() : slot;
       return v(layerDir(val) + gender + "-" + stem + ".png");
     }
 
@@ -719,8 +723,9 @@
         if (connectedHair) { /* Set below, with the behind-ear connections separated. */ }
         else if (!hair) show("layer-hair", "");
         else if (!pick.helmet) show("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"));
+        else if (g + ":" + pick.helmet + ":" + hair === "female:cloth:masterwork:9") show("layer-hair", "");  // Art repaint drawn above the beret instead
         else if (hairUnder(g, hair))
-          setPunched("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"), [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask" + (g + ":" + pick.helmet + ":" + hair === "male:cloth:masterwork:10" ? "-h10-temple" : (HAIR_TRIMS.includes(g + ":" + pick.helmet + ":" + hair) ? "-h" + pad(hair) : "")) + ".png")], g0);
+          setPunched("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"), hairOverHat() ? [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask" + (g + ":" + pick.helmet + ":" + hair === "male:cloth:masterwork:10" ? "-h10-temple" : (HAIR_TRIMS.includes(g + ":" + pick.helmet + ":" + hair) ? "-h" + pad(hair) : "")) + ".png"), v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairunder-h" + pad(hair) + ".png")] : [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask" + (g + ":" + pick.helmet + ":" + hair === "male:cloth:masterwork:10" ? "-h10-temple" : (HAIR_TRIMS.includes(g + ":" + pick.helmet + ":" + hair) ? "-h" + pad(hair) : "")) + ".png")], g0);
         else show("layer-hair", "");
         // Male hair 9 is one connected layer. Draw its ear connections behind
         // the face so the ears remain visible, including with open hats.
@@ -742,6 +747,17 @@
         show("layer-face", "");
         show("layer-hair", "");
       }
+      if (g + ":" + pick.helmet + ":" + hair === "female:cloth:masterwork:9" && hairOverHat()) {
+        // Art's fresh repaint of female hair 9 under the Masterwork beret, cut out as hair only;
+        // drawn over the whole beret so the beret stays complete and the hair sits in front of its drooping edge
+        show("layer-hair-over", v(layerDir(pick.helmet) + "female-helmet-hairhat-h09-hairpaint.png"));
+      } else if (hairOverHat()) {
+        const prefix = layerDir(pick.helmet) + g + "-" + helmetStem();
+        setPunched("layer-hair-over", v(H + g + "/hair-" + pad(hair) + ".png"), [
+          v(prefix + "-hairmask-h" + pad(hair) + ".png"),
+          v(prefix + "-hairover-h" + pad(hair) + ".png")
+        ], g0);
+      } else show("layer-hair-over", "");
       writeHash();
       applyView();   // keep the chosen view when gear, gender, face or hair changes
     }
