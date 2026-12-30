@@ -306,7 +306,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261229-hair09v1";
+    const LAYER_V = "20261229-cloth4v1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -315,10 +315,12 @@
     const FACE_OCCL_HELMETS = ["cloth:blue", "cloth:green", "cloth:purple"];
     // Dec 29 2026: open hats that let the chosen hairstyle show below the brim (gender:helmet).
     // per hat + hairstyle trims (approved one at a time): <g>-helmet-hairhat-hairmask-hNN.png
-    const HAIR_TRIMS = ["male:cloth:common:7", "male:cloth:common:8", "male:cloth:common:10", "male:cloth:common:9", "male:cloth:masterwork:7", "male:cloth:masterwork:8", "male:cloth:masterwork:10", "male:cloth:masterwork:9"];
-    const HAT_PER_HAIR = ["male:cloth:masterwork:7", "male:cloth:masterwork:10", "male:cloth:masterwork:9"];
-    const HAIR_UNDER_HATS = new Set(["male:cloth:common","male:cloth:masterwork","male:cloth:purple"]);
+    const HAIR_TRIMS = ["male:cloth:common:7", "male:cloth:common:8", "male:cloth:common:10", "male:cloth:common:9", "male:cloth:masterwork:8", "male:cloth:masterwork:9", "male:cloth:green:8", "male:cloth:green:9", "male:cloth:green:10", "male:cloth:blue:10"];
+    const HAT_PER_HAIR = ["male:cloth:masterwork:7", "male:cloth:masterwork:9"];
+    const HAIR_UNDER_HATS = new Set(["male:cloth:common","male:cloth:masterwork","male:cloth:green","male:cloth:blue","male:cloth:purple"]);
     const hairHelmetKey = (g) => g + ":" + armorOf(pick.helmet) + ":" + tierOf(pick.helmet);
+    const HAIR_HIDDEN = ["male:cloth:blue:1"]; // combos Kevin wants kept as before (hair fully hidden)
+    const hairUnder = (g, h) => HAIR_UNDER_HATS.has(hairHelmetKey(g)) && !HAIR_HIDDEN.includes(hairHelmetKey(g) + ":" + h);
     const v = (p) => p + "?v=" + LAYER_V;
 
     // Dec 7 2026: Kevin asked for one exception to the no-combo-logic rule (t931u, t938u).
@@ -422,7 +424,7 @@
       if (chainBPHelmRimCut()) return "helmet-nochain";
       // open hats that show hair: a copy of the hat with the painted scalp/skin strip
       // under the brim removed, so the chosen hair shows through there
-      if (face && hair && HAIR_UNDER_HATS.has(hairHelmetKey(gender))) {
+      if (face && hair && hairUnder(gender, hair)) {
         // some long styles get their own hat cut (e.g. hat trimmed behind the ear so the hair reaches it)
         if (HAT_PER_HAIR.includes(hairHelmetKey(gender) + ":" + hair)) return "helmet-hairhat-h" + pad(hair);
         return "helmet-hairhat";
@@ -713,12 +715,12 @@
         // punched by the hat's hair mask (removes hair above the hat's lower edge in
         // each column), so hair shows at the temples / below the brim only.
         show("layer-hair-back", "");
-        const connectedHair = g === "male" && hair === 9 && (!pick.helmet || HAIR_UNDER_HATS.has(hairHelmetKey(g)));
+        const connectedHair = g === "male" && hair === 9 && (!pick.helmet || hairUnder(g, hair));
         if (connectedHair) { /* Set below, with the behind-ear connections separated. */ }
         else if (!hair) show("layer-hair", "");
         else if (!pick.helmet) show("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"));
-        else if (HAIR_UNDER_HATS.has(hairHelmetKey(g)))
-          setPunched("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"), [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask" + (HAIR_TRIMS.includes(g + ":" + pick.helmet + ":" + hair) ? "-h" + pad(hair) : "") + ".png")], g0);
+        else if (hairUnder(g, hair))
+          setPunched("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"), [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask" + (g + ":" + pick.helmet + ":" + hair === "male:cloth:masterwork:10" ? "-h10-temple" : (HAIR_TRIMS.includes(g + ":" + pick.helmet + ":" + hair) ? "-h" + pad(hair) : "")) + ".png")], g0);
         else show("layer-hair", "");
         // Male hair 9 is one connected layer. Draw its ear connections behind
         // the face so the ears remain visible, including with open hats.
