@@ -86,7 +86,7 @@ function chips(el, items, cur, pick) {
   function render() {
   $("body").src = `body-${st.g}.png`;
   $("face").src = `${st.g}/face-${pad(st.f)}.png`;
-  if (st.h) { $("hair").src = `${st.g}/hair-${pad(st.h)}.png`; $("hair").style.display = ""; }
+  if (st.h) { $("hair").src = `${st.g}/hair-${pad(st.h)}.png` + (st.g === "female" && st.h === 2 ? "?v=20261230-fhair02" : ""); $("hair").style.display = ""; }
   else $("hair").style.display = "none";
   chips($("gender"), [["female", "Female"], ["male", "Male"]], st.g, v => { st.g = v; render(); });
   const nums = Array.from({ length: N }, (_, i) => [i + 1, String(i + 1)]);
@@ -115,7 +115,7 @@ $("zoom").onclick = () => {
 const m = location.hash.match(/^#(male|female)-(\d+)-(\d+)$/);
 if (m) { st.g = m[1]; st.f = Math.min(N, Math.max(1, +m[2])); st.h = Math.min(N, +m[3]); }
 // preload everything so taps swap instantly
-for (const g of ["male", "female"]) for (let i = 1; i <= N; i++) for (const k of ["face", "hair"]) new Image().src = `${g}/${k}-${pad(i)}.png`;
+for (const g of ["male", "female"]) for (let i = 1; i <= N; i++) for (const k of ["face", "hair"]) new Image().src = `${g}/${k}-${pad(i)}.png` + (g === "female" && k === "hair" && i === 2 ? "?v=20261230-fhair02" : "");
 render();
 </script>
 </body>
