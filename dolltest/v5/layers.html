@@ -208,6 +208,7 @@
         <img id="layer-chest" alt="">
         <img id="layer-hand-over" alt="">
         <img id="layer-gloves" alt="">
+        <img id="layer-hair-temple" alt="" style="display:none">
         <img id="layer-hair" alt="">
         <img id="layer-helmet" alt="">
         <img id="layer-hair-over" alt="" style="display:none">
@@ -307,7 +308,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261230-fpurple1";
+    const LAYER_V = "20261230-fhair8a";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -321,9 +322,9 @@
     const HAIR_UNDER_HATS = new Set(["male:cloth:common","male:cloth:masterwork","male:cloth:green","male:cloth:blue","male:cloth:purple","female:cloth:masterwork","female:cloth:green","female:cloth:blue","female:cloth:purple"]);
     const hairHelmetKey = (g) => g + ":" + armorOf(pick.helmet) + ":" + tierOf(pick.helmet);
     // Keep the full hat behind these hairstyles; selected curls overlap its lower edge.
-    const HAIR_OVER_HATS = ["female:cloth:masterwork:2", "female:cloth:masterwork:3", "female:cloth:masterwork:4", "female:cloth:masterwork:6", "female:cloth:masterwork:7", "female:cloth:masterwork:8", "female:cloth:masterwork:9", "female:cloth:masterwork:10", "female:cloth:green:2", "female:cloth:green:3", "female:cloth:green:4", "female:cloth:green:6", "female:cloth:green:7", "female:cloth:green:8", "female:cloth:green:9", "female:cloth:green:10", "female:cloth:blue:2", "female:cloth:blue:3", "female:cloth:blue:4", "female:cloth:blue:6", "female:cloth:blue:7", "female:cloth:blue:8", "female:cloth:blue:9", "female:cloth:blue:10"];
+    const HAIR_OVER_HATS = ["female:cloth:masterwork:2", "female:cloth:masterwork:3", "female:cloth:masterwork:4", "female:cloth:masterwork:6", "female:cloth:masterwork:7", "female:cloth:masterwork:8", "female:cloth:masterwork:9", "female:cloth:masterwork:10", "female:cloth:green:2", "female:cloth:green:3", "female:cloth:green:4", "female:cloth:green:6", "female:cloth:green:7", "female:cloth:green:8", "female:cloth:green:9", "female:cloth:green:10", "female:cloth:blue:2", "female:cloth:blue:3", "female:cloth:blue:4", "female:cloth:blue:6", "female:cloth:blue:7", "female:cloth:blue:8", "female:cloth:blue:9", "female:cloth:blue:10", "female:cloth:purple:8"];
     const hairOverHat = () => !!(face && hair && pick.helmet && hairUnder(gender, hair) && HAIR_OVER_HATS.includes(hairHelmetKey(gender) + ":" + hair));
-    const HAIR_HIDDEN = ["male:cloth:blue:1","female:cloth:purple:8"]; // combos Kevin wants kept as before (hair fully hidden)
+    const HAIR_HIDDEN = ["male:cloth:blue:1"]; // combos Kevin wants kept as before (hair fully hidden)
     const hairUnder = (g, h) => HAIR_UNDER_HATS.has(hairHelmetKey(g)) && !HAIR_HIDDEN.includes(hairHelmetKey(g) + ":" + h);
     const v = (p) => p + "?v=" + LAYER_V;
 
@@ -728,6 +729,7 @@
         else if (g + ":" + pick.helmet + ":" + hair === "female:cloth:blue:3" && hairOverHat()) show("layer-hair", v(layerDir(pick.helmet) + "female-helmet-hairhat-h03-hairpaint-under.png"));  // Art repaint tucked under the Blue beret
         else if (g + ":" + pick.helmet + ":" + hair === "female:cloth:blue:9" && hairOverHat()) show("layer-hair", v(layerDir(pick.helmet) + "female-helmet-hairhat-h09-hairpaint-under.png"));  // Art repaint tucked under the Blue beret
         else if (g + ":" + pick.helmet + ":" + hair === "female:cloth:green:9" && hairOverHat()) show("layer-hair", v(layerDir(pick.helmet) + "female-helmet-hairhat-h09-hairpaint-under.png"));  // Art repaint tucked under the Green beret
+        else if (g + ":" + pick.helmet + ":" + hair === "female:cloth:purple:8" && hairOverHat()) show("layer-hair", v(layerDir(pick.helmet) + "female-helmet-hairhat-h08-hairpaint-under.png"));  // Combined hair 8, entirely under the Purple hat
         else if (g + ":" + pick.helmet + ":" + hair === "female:cloth:green:4" && hairOverHat()) show("layer-hair", v(layerDir(pick.helmet) + "female-helmet-hairhat-h04-hairpaint-under.png"));  // Art repaint tucked under the Green beret
         else if (hairUnder(g, hair))
           setPunched("layer-hair", v(H + g + "/hair-" + pad(hair) + ".png"), hairOverHat() ? [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask" + (g + ":" + pick.helmet + ":" + hair === "male:cloth:masterwork:10" ? "-h10-temple" : (HAIR_TRIMS.includes(g + ":" + pick.helmet + ":" + hair) ? "-h" + pad(hair) : "")) + ".png"), v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairunder-h" + pad(hair) + ".png")] : [v(layerDir(pick.helmet) + g + "-" + helmetStem() + "-hairmask" + (g + ":" + pick.helmet + ":" + hair === "male:cloth:masterwork:10" ? "-h10-temple" : (HAIR_TRIMS.includes(g + ":" + pick.helmet + ":" + hair) ? "-h" + pad(hair) : "")) + ".png")], g0);
@@ -752,7 +754,10 @@
         show("layer-face", "");
         show("layer-hair", "");
       }
-      if (g + ":" + pick.helmet + ":" + hair === "female:cloth:blue:9" && hairOverHat()) {
+      if (g + ":" + pick.helmet + ":" + hair === "female:cloth:purple:8" && hairOverHat()) {
+        // Hair 8 strands in front of the Purple brim underside beside her head.
+        show("layer-hair-over", v(layerDir(pick.helmet) + "female-helmet-hairhat-h08-hairpaint.png"));
+      } else if (g + ":" + pick.helmet + ":" + hair === "female:cloth:blue:9" && hairOverHat()) {
         // Art's fresh repaint of female hair 9 under the Blue beret, cut out as hair only.
         show("layer-hair-over", v(layerDir(pick.helmet) + "female-helmet-hairhat-h09-hairpaint.png"));
       } else if (g + ":" + pick.helmet + ":" + hair === "female:cloth:blue:3" && hairOverHat()) {
@@ -778,6 +783,17 @@
           v(prefix + "-hairover-h" + pad(hair) + ".png")
         ], g0);
       } else show("layer-hair-over", "");
+      // Female hair 8 only: matching skin fills the temple gap, underneath the hair and every hat.
+      show("layer-hair-temple", "");
+      if (g === "female" && hair === 8 && face >= 1 && face <= 10 && (!pick.helmet || hairUnder(g, hair))) {
+        const templeSrc = v(H + "female/hair-08-temple-face" + pad(face) + ".png");
+        if (!pick.helmet) show("layer-hair-temple", templeSrc);
+        else {
+          const prefix = layerDir(pick.helmet) + g + "-" + helmetStem();
+          const templeMasks = [v(prefix + "-hairmask" + (HAIR_TRIMS.includes(g + ":" + pick.helmet + ":" + hair) ? "-h08" : "") + ".png")];
+          setPunched("layer-hair-temple", templeSrc, templeMasks, g0);
+        }
+      }
       writeHash();
       applyView();   // keep the chosen view when gear, gender, face or hair changes
     }
