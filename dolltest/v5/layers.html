@@ -210,6 +210,7 @@
         <img id="layer-gloves" alt="">
         <img id="layer-hair-temple" alt="" style="display:none">
         <img id="layer-hair" alt="">
+        <img id="layer-front-liner" alt="" style="display:none">
         <img id="layer-helmet" alt="">
         <img id="layer-hair-over" alt="" style="display:none">
         </div>
@@ -308,7 +309,7 @@
     let face = 1;      // 0 = original baked head, 1-10 = new head layers
     let hair = 1;      // 0 = none, 1-10
     // Bump this whenever layer PNGs change so iOS Safari does not keep stale tiles.
-    const LAYER_V = "20261231-flmg1";
+    const LAYER_V = "20270101-liner1";
     const ONBASE = ["common", "masterwork", "green", "blue", "purple"];  // tiers cut from Art's on-base paintings
     const H = "heads/layers/";
 
@@ -677,9 +678,23 @@
       applyView();
     }
 
+    // Dark inner lining behind the head fills the space left by removed baked-in hair.
+    function gapLiner() {
+      return gender === "female" && ["blue", "purple", "padded:blue", "padded:purple", "cloth:common"].includes(pick.helmet) && helmetStem() === "helmet";
+    }
     function render() {
       const g0 = ++gen;
+      const linerEl = $("layer-liner");
+      if (gapLiner()) {
+        if (linerEl.nextElementSibling !== $("layer-base")) $("layer-base").before(linerEl);
+      } else if ($("layer-base").nextElementSibling !== linerEl) {
+        $("layer-base").after(linerEl);
+      }
       const g = gender;
+      // Inner lining in front of the head covers the ears and sides of the head.
+      const frontLiner = gapLiner() && ["padded:blue", "padded:purple", "cloth:common"].includes(pick.helmet);
+      const frontVariant = face === 0 ? "-orig" : face === 8 ? "-f08" : "";
+      show("layer-front-liner", frontLiner ? v(layerDir(pick.helmet) + "female-helmet-frontliner" + frontVariant + ".png") : "");
       for (const slot of SLOTS) show("layer-" + slot, layerSrc(slot));
       show("layer-hand-over", bareHandOverSrc());
       const shin = shinSeam(g);
@@ -707,6 +722,7 @@
       if (face) {
         setPunched("layer-base", v(H + "body-" + g + "-outfit.png"), occl, g0);
         if (g === "female" && pick.helmet === "cloth:purple") show("layer-liner", v(layerDir(pick.helmet) + "female-head-under-purple.png"));
+        else if (gapLiner()) show("layer-liner", v(layerDir(pick.helmet) + "female-helmet-liner.png"));
         else show("layer-liner", "");
         const fsrc = v(H + g + "/face-" + pad(face) + ".png");
         if (pick.helmet) {
@@ -751,7 +767,8 @@
         show("layer-hair-back", "");
         const useNohair = !!pick.helmet && g === "female";
         setPunched("layer-base", v("base-" + g + (useNohair ? "-nohair" : "") + ".png"), occl, g0);
-        show("layer-liner", "");
+        if (gapLiner()) show("layer-liner", v(layerDir(pick.helmet) + "female-helmet-liner.png"));
+        else show("layer-liner", "");
         show("layer-face", "");
         show("layer-hair", "");
       }
